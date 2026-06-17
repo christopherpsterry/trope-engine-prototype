@@ -1,0 +1,96 @@
+{
+  "global": {
+    "exclude_terms": [
+      "fanservice",
+      "panty",
+      "crotch",
+      "rosie palms",
+      "dvd",
+      "trailer",
+      "soundtrack",
+      "credits",
+      "blooper",
+      "casting",
+      "commercial"
+    ],
+    "exclude_trope_ids": [],
+    "include_trope_ids": [],
+    "prefer_terms": [
+      "choice",
+      "cost",
+      "curse",
+      "fate",
+      "heir",
+      "king",
+      "magic",
+      "oracle",
+      "prophecy",
+      "queen",
+      "quest",
+      "sacrifice",
+      "secret",
+      "throne",
+      "war"
+    ]
+  },
+  "modes": {
+    "serious": {
+      "exclude_terms": [
+        "catch phrase",
+        "gag",
+        "parody",
+        "running gag",
+        "satire",
+        "superhero"
+      ],
+      "prefer_terms": [
+        "bloodline",
+        "curse",
+        "destiny",
+        "dream",
+        "ghost",
+        "magic",
+        "prophecy",
+        "sacrifice",
+        "secret",
+        "war"
+      ],
+      "include_trope_ids": []
+    },
+    "parody": {
+      "exclude_terms": [],
+      "prefer_terms": [
+        "chosen",
+        "foreshadowing",
+        "gag",
+        "meaningful name",
+        "prophecy",
+        "running gag",
+        "secret"
+      ],
+      "include_trope_ids": []
+    },
+    "anti": {
+      "exclude_terms": [
+        "catch phrase",
+        "running gag"
+      ],
+      "prefer_terms": [
+        "chosen",
+        "destiny",
+        "heir",
+        "king",
+        "magic",
+        "prophecy",
+        "secret",
+        "throne"
+      ],
+      "include_trope_ids": []
+    }
+  },
+  "score_adjustments": {
+    "exclude_term_penalty": -1000.0,
+    "include_id_boost": 3.0,
+    "prefer_term_boost": 0.12
+  }
+}

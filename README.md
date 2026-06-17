@@ -1,0 +1,186 @@
+# Trope Engine Prototype
+
+Offline Python prototype for turning the locally downloaded `dhruvilgala/tvtropes` CSV dataset into structured trope data, simple analytics, and fantasy author-note/lore packs.
+
+The prototype does not scrape TVTropes, Reddit, or any live site. It uses the local files under `TVTropesData/TVTropesData`.
+
+## What It Builds
+
+- `docs/dataset_schema.md`: generated schema notes and CSV row counts.
+- `data/processed/tropes.jsonl`: normalized trope records with descriptions and first-pass heuristic tags.
+- `data/processed/works.jsonl`: normalized work/title records with observed trope IDs.
+- `data/processed/examples.jsonl`: normalized trope occurrence records across literature, film, and television.
+- `data/processed/trope_stats.jsonl`: frequency, media counts, work coverage, co-occurrence neighbors, and enriched heuristic tags.
+- `data/processed/cooccurrence.jsonl`: top trope pairs that occur in the same work.
+- `data/processed/packs/*.json` and `*.md`: generated trope packs for serious, parody, and anti-trope fantasy modes.
+- a local browser UI for searching, inspecting, and editing trope packs.
+
+## Repository Layout
+
+```text
+trope_engine/        Python package and CLI implementation
+config/              Pack curation defaults
+tests/               Unit tests
+docs/                Generated schema docs plus architecture and roadmap notes
+data/                Local generated data; ignored except for data/.gitkeep
+TVTropesData/        Local extracted dataset; ignored
+tvtropes/            Local copy of upstream research repo; ignored
+```
+
+See `docs/architecture.md` for module boundaries and extension points. See `docs/roadmap.md` for recommended next product and engineering work.
+
+The source code is MIT licensed. The ignored local TV Tropes-derived dataset is not included in this repository and remains governed by its own source terms.
+
+## Requirements
+
+Python 3.10 or newer. No third-party Python packages are required.
+
+Optional development tools are declared in `pyproject.toml`:
+
+```powershell
+python -m pip install -e ".[dev]"
+```
+
+## Common Commands
+
+Inspect the downloaded CSVs and write schema docs:
+
+```powershell
+python -m trope_engine inspect
+```
+
+Normalize the full dataset:
+
+```powershell
+python -m trope_engine normalize
+```
+
+Compute frequency, co-occurrence, and enriched heuristic tags:
+
+```powershell
+python -m trope_engine analytics
+```
+
+Generate one pack:
+
+```powershell
+python -m trope_engine generate-pack --mode serious
+python -m trope_engine generate-pack --mode parody
+python -m trope_engine generate-pack --mode anti
+```
+
+Search and inspect the corpus:
+
+```powershell
+python -m trope_engine search-tropes prophecy --genre fantasy --limit 10
+python -m trope_engine show-trope ChosenOne
+python -m trope_engine related-tropes ChosenOne
+python -m trope_engine examples ChosenOne --limit 5
+python -m trope_engine top-tropes --genre fantasy --sort inversion --limit 20
+```
+
+Export optional LLM enrichment requests and apply returned tags:
+
+```powershell
+python -m trope_engine export-enrichment-batch --genre fantasy --limit 100
+python -m trope_engine apply-enrichment data/enrichment/returned_tags.jsonl
+```
+
+Call an OpenAI-compatible Responses API to classify exported enrichment requests:
+
+```powershell
+$env:OPENAI_API_KEY = "..."
+python -m trope_engine classify-enrichment data/enrichment/trope_enrichment_requests.jsonl --model YOUR_MODEL_ID
+```
+
+The classifier uses structured JSON output and writes `data/processed/trope_enrichment.jsonl`. You can pass that file back into search, generation, or the UI with `--enrichment`.
+
+The request format targets the OpenAI Responses API structured-output shape documented at [Structured model outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+
+Check pack quality:
+
+```powershell
+python -m trope_engine check-pack data/processed/packs/serious_pack.json
+```
+
+Serve the local UI:
+
+```powershell
+python -m trope_engine serve-ui --port 8765
+```
+
+Then open `http://127.0.0.1:8765`.
+
+Run the whole pipeline:
+
+```powershell
+python -m trope_engine build
+```
+
+Run a small smoke build:
+
+```powershell
+python -m trope_engine build --limit-per-media 25 --out-dir data/smoke --docs-dir docs/smoke --top-pairs 200 --max-tropes-per-work 20 --pack-count 8
+```
+
+Run tests:
+
+```powershell
+python -m unittest discover -s tests
+```
+
+Run linting if dev dependencies are installed:
+
+```powershell
+ruff check .
+mypy
+```
+
+## Current Full Build
+
+The current full build processed:
+
+- 30,984 tropes
+- 1,919,844 trope examples
+- 40,435 works
+- 10,000 top co-occurrence pairs
+
+The normalized occurrence file is intentionally large because it preserves local example text for downstream prompt experiments.
+
+Raw data and generated outputs are ignored by git. Commit the source code, tests, docs, and configuration; regenerate `data/processed` locally when needed.
+
+## Heuristic Tags
+
+The prototype tags tropes with:
+
+- narrative roles: character, relationship, plot, worldbuilding, theme, scene, reveal, ending
+- genre fit, with fantasy as the main target
+- emotional flavors
+- overuse risk
+- parody potential
+- inversion potential
+- popularity score from observed example frequency
+
+These tags are deterministic keyword heuristics, not LLM judgments. They are useful for building a first searchable corpus and pack generator, but they should be treated as editable signals.
+
+## Pack Generation
+
+The pack generator selects literature-backed trope candidates and balances them across story roles. Serious and anti-trope modes use stricter fantasy/mythic display-name filters; parody mode allows broader high-risk and absurd tropes.
+
+Pack curation lives in `config/pack_curation.json`. It can exclude terms, prefer terms, and force include or exclude specific trope IDs without changing Python code.
+
+The UI can lock specific tropes, regenerate only unlocked slots, save edited packs to `data/processed/packs/custom`, show quality checks, and show representative examples for the selected trope.
+
+Each pack contains:
+
+- an author note
+- a lore prompt
+- outline constraints
+- selected tropes grouped by story role
+- JSON fields suitable for passing into another writing system
+
+## Next Useful Steps
+
+- Add curated fixture packs and regression checks for pack quality.
+- Add Reddit or r/TopCharacterTropes as a separate popularity-signal module later, without making it the primary dataset.
+- Add a persistent lightweight index for faster UI startup on very large derived datasets.

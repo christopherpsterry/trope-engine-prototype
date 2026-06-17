@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trope Engine</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --line: #d7dce2;
+      --text: #1d232b;
+      --muted: #66707d;
+      --accent: #0b6bcb;
+      --accent-2: #177245;
+      --warn: #a44908;
+      --danger: #a52828;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 56px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+    }
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      min-width: 132px;
+    }
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) repeat(4, minmax(104px, 132px)) repeat(2, minmax(72px, 88px));
+      gap: 8px;
+      width: 100%;
+      align-items: center;
+    }
+    input, select, button {
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      min-width: 0;
+    }
+    input, select { padding: 0 9px; }
+    button {
+      cursor: pointer;
+      padding: 0 10px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    button.secondary {
+      border-color: #aeb7c2;
+      background: #eef2f6;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(300px, 0.95fr) minmax(340px, 0.95fr);
+      gap: 12px;
+      padding: 12px;
+      height: calc(100vh - 56px);
+      min-height: 560px;
+    }
+    section {
+      min-width: 0;
+      min-height: 0;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 750;
+    }
+    .count, .muted { color: var(--muted); }
+    .scroll {
+      overflow: auto;
+      min-height: 0;
+      flex: 1;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #edf0f3;
+      vertical-align: top;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f9fafb;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: left;
+    }
+    tr { cursor: pointer; }
+    tr:hover td { background: #f5f8fb; }
+    tr.selected td { background: #eaf3ff; }
+    .name-cell { font-weight: 700; }
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #edf1f5;
+      color: #37404a;
+      font-size: 12px;
+      max-width: 100%;
+    }
+    .risk-high { color: var(--danger); font-weight: 700; }
+    .risk-medium { color: var(--warn); font-weight: 700; }
+    .risk-low { color: var(--accent-2); font-weight: 700; }
+    .detail {
+      padding: 12px;
+      overflow: auto;
+      min-height: 0;
+      flex: 1;
+    }
+    .detail h3 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      line-height: 1.2;
+    }
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px;
+      min-height: 58px;
+    }
+    .metric-label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .metric-value {
+      font-weight: 750;
+      font-size: 18px;
+    }
+    .bar {
+      height: 7px;
+      background: #e5e9ee;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--accent);
+    }
+    .pack-controls {
+      display: grid;
+      grid-template-columns: minmax(88px, 1fr) 72px 72px 88px;
+      gap: 6px;
+      align-items: center;
+    }
+    .pack-body {
+      padding: 10px;
+      overflow: auto;
+      min-height: 0;
+      flex: 1;
+    }
+    .pack-note {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+    .pack-item {
+      display: grid;
+      grid-template-columns: 1fr 34px 34px;
+      gap: 8px;
+      align-items: start;
+      padding: 8px 0;
+      border-bottom: 1px solid #edf0f3;
+    }
+    .pack-item.locked {
+      background: #f7fbf8;
+      margin: 0 -6px;
+      padding-left: 6px;
+      padding-right: 6px;
+      border-radius: 6px;
+    }
+    .pack-item strong { display: block; }
+    .icon-button {
+      width: 34px;
+      padding: 0;
+      font-size: 18px;
+      line-height: 1;
+    }
+    .related-list {
+      display: grid;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .related-list button {
+      height: auto;
+      min-height: 32px;
+      text-align: left;
+      white-space: normal;
+      background: #fff;
+    }
+    .quality-panel {
+      border-top: 1px solid var(--line);
+      margin-top: 10px;
+      padding-top: 10px;
+    }
+    .quality-score {
+      font-weight: 800;
+      color: var(--accent-2);
+    }
+    .quality-check {
+      padding: 6px 0;
+      border-top: 1px solid #edf0f3;
+    }
+    .quality-check.warn { color: var(--warn); }
+    .quality-check.error { color: var(--danger); }
+    .example-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .example-item {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px;
+      background: #fbfcfd;
+    }
+    .example-item strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+    @media (max-width: 1080px) {
+      header { align-items: stretch; flex-direction: column; }
+      h1 { min-width: 0; }
+      .toolbar {
+        grid-template-columns: minmax(180px, 1fr) repeat(2, minmax(104px, 1fr));
+      }
+      main {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      section {
+        height: 520px;
+        min-height: 420px;
+      }
+    }
+    @media (max-width: 640px) {
+      header { padding: 10px 12px; }
+      .toolbar {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      #query { grid-column: 1 / -1; }
+      main { padding: 8px; }
+      .section-head {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .pack-controls {
+        grid-template-columns: minmax(0, 1fr) minmax(64px, 76px);
+      }
+      .pack-controls select,
+      .pack-controls button {
+        grid-column: 1 / -1;
+      }
+      .metric-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Trope Engine</h1>
+    <div class="toolbar">
+      <input id="query" type="search" placeholder="Search tropes" value="prophecy">
+      <select id="role">
+        <option value="">Any role</option>
+        <option>character</option>
+        <option>relationship</option>
+        <option>plot</option>
+        <option>worldbuilding</option>
+        <option>theme</option>
+        <option>scene</option>
+        <option>reveal</option>
+        <option>ending</option>
+      </select>
+      <select id="genre">
+        <option value="">Any genre</option>
+        <option>fantasy</option>
+        <option>adventure</option>
+        <option>horror</option>
+        <option>mystery</option>
+        <option>romance</option>
+        <option>science_fiction</option>
+        <option>comedy</option>
+      </select>
+      <select id="risk">
+        <option value="">Any risk</option>
+        <option>low</option>
+        <option>medium</option>
+        <option>high</option>
+      </select>
+      <select id="sort">
+        <option value="examples">Examples</option>
+        <option value="works">Works</option>
+        <option value="popularity">Popularity</option>
+        <option value="parody">Parody</option>
+        <option value="inversion">Inversion</option>
+      </select>
+      <button id="searchButton" class="primary">Search</button>
+      <button id="topButton" class="secondary">Top</button>
+    </div>
+  </header>
+  <main>
+    <section>
+      <div class="section-head">
+        <h2>Results</h2>
+        <span id="resultCount" class="count">0</span>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 40%;">Trope</th>
+              <th style="width: 18%;">Examples</th>
+              <th style="width: 22%;">Roles</th>
+              <th style="width: 20%;">Risk</th>
+            </tr>
+          </thead>
+          <tbody id="results"></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <div class="section-head">
+        <h2>Detail</h2>
+        <button id="addSelected" class="secondary">Add</button>
+      </div>
+      <div id="detail" class="detail"></div>
+    </section>
+    <section>
+      <div class="section-head">
+        <h2>Pack</h2>
+        <div class="pack-controls">
+          <select id="mode">
+            <option value="serious">Serious</option>
+            <option value="parody">Parody</option>
+            <option value="anti">Anti</option>
+          </select>
+          <input id="packCount" type="number" min="4" max="40" value="16">
+          <input id="seed" type="number" value="7">
+          <button id="generatePack" class="primary">Build</button>
+        </div>
+      </div>
+      <div class="section-head">
+        <button id="regenUnlocked" class="secondary">Regen Open</button>
+        <button id="savePack" class="secondary">Save</button>
+        <button id="exportJson" class="secondary">JSON</button>
+        <button id="exportMarkdown" class="secondary">Markdown</button>
+        <span id="packCountLabel" class="count">0 tropes</span>
+      </div>
+      <div id="pack" class="pack-body"></div>
+    </section>
+  </main>
+  <script>
+    const state = { results: [], selected: null, related: [], examples: [], pack: null, customPackItems: [] };
+
+    const el = (id) => document.getElementById(id);
+    const params = (obj) => new URLSearchParams(Object.entries(obj).filter(([, value]) => value !== "" && value !== null && value !== undefined));
+
+    async function getJson(path, query) {
+      const res = await fetch(`${path}?${params(query)}`);
+      if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+      return res.json();
+    }
+
+    async function postJson(path, body) {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+      return res.json();
+    }
+
+    async function runSearch() {
+      const data = await getJson("/api/search", {
+        q: el("query").value,
+        role: el("role").value,
+        genre: el("genre").value,
+        risk: el("risk").value,
+        limit: 50
+      });
+      state.results = data.results;
+      renderResults();
+      if (state.results[0]) selectTrope(state.results[0].trope_id);
+    }
+
+    async function runTop() {
+      const data = await getJson("/api/top", {
+        role: el("role").value,
+        genre: el("genre").value,
+        risk: el("risk").value,
+        sort: el("sort").value,
+        limit: 50
+      });
+      state.results = data.results;
+      renderResults();
+      if (state.results[0]) selectTrope(state.results[0].trope_id);
+    }
+
+    async function selectTrope(id) {
+      const [detail, related, examples] = await Promise.all([
+        getJson("/api/trope", { id }),
+        getJson("/api/related", { id, limit: 12 }),
+        getJson("/api/examples", { id, limit: 5 })
+      ]);
+      state.selected = detail.trope;
+      state.related = related.related || [];
+      state.examples = examples.examples || [];
+      renderResults();
+      renderDetail();
+    }
+
+    function renderResults() {
+      el("resultCount").textContent = `${state.results.length} tropes`;
+      el("results").innerHTML = state.results.map((item) => `
+        <tr class="${state.selected && state.selected.trope_id === item.trope_id ? "selected" : ""}" data-id="${item.trope_id}">
+          <td class="name-cell" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</td>
+          <td>${item.example_count}</td>
+          <td title="${escapeHtml((item.narrative_roles || []).join(", "))}">${escapeHtml((item.narrative_roles || []).join(", "))}</td>
+          <td class="risk-${item.overuse_risk}">${item.overuse_risk || ""}</td>
+        </tr>
+      `).join("");
+      [...el("results").querySelectorAll("tr")].forEach((row) => row.addEventListener("click", () => selectTrope(row.dataset.id)));
+    }
+
+    function renderDetail() {
+      const item = state.selected;
+      if (!item) {
+        el("detail").innerHTML = "";
+        return;
+      }
+      el("detail").innerHTML = `
+        <h3>${escapeHtml(item.name)}</h3>
+        <div class="muted">${escapeHtml(item.trope_id)}</div>
+        <div class="pill-row">${pills(item.narrative_roles)}${pills(item.genre_fit)}${pills(item.emotional_flavors)}</div>
+        <div class="metric-grid">
+          ${metric("Examples", item.example_count)}
+          ${metric("Works", item.work_count)}
+          ${scoreMetric("Parody", item.parody_potential)}
+          ${scoreMetric("Inversion", item.inversion_potential)}
+        </div>
+        <p>${escapeHtml(item.description || "")}</p>
+        <h2>Examples</h2>
+        <div class="example-list">
+          ${state.examples.map((example) => `
+            <div class="example-item">
+              <strong>${escapeHtml(example.work_title)} <span class="muted">${escapeHtml(example.media)}</span></strong>
+              <div>${escapeHtml(example.example_text)}</div>
+            </div>
+          `).join("") || `<div class="muted">No examples found in the normalized occurrence file.</div>`}
+        </div>
+        <h2>Related</h2>
+        <div class="related-list">
+          ${state.related.map((related) => `<button data-id="${related.trope_id}">${escapeHtml(related.name)} <span class="muted">${related.shared_work_count || 0}</span></button>`).join("")}
+        </div>
+      `;
+      [...el("detail").querySelectorAll(".related-list button")].forEach((button) => button.addEventListener("click", () => selectTrope(button.dataset.id)));
+    }
+
+    function metric(label, value) {
+      return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${value ?? ""}</div></div>`;
+    }
+
+    function scoreMetric(label, value) {
+      const pct = Math.max(0, Math.min(1, Number(value || 0))) * 100;
+      return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${Number(value || 0).toFixed(3)}</div><div class="bar"><span style="width:${pct}%"></span></div></div>`;
+    }
+
+    function pills(values) {
+      return (values || []).map((value) => `<span class="pill">${escapeHtml(value)}</span>`).join("");
+    }
+
+    async function generatePack() {
+      const data = await getJson("/api/pack", {
+        mode: el("mode").value,
+        count: el("packCount").value,
+        seed: el("seed").value
+      });
+      state.pack = data.pack;
+      state.customPackItems = flattenPack(state.pack).map((item) => ({ ...item, locked: false }));
+      renderPack();
+    }
+
+    function flattenPack(pack) {
+      const items = [];
+      Object.entries(pack.trope_sections || {}).forEach(([role, entries]) => {
+        entries.forEach((entry) => items.push({ ...entry, role }));
+      });
+      return items;
+    }
+
+    function renderPack() {
+      if (!state.pack) {
+        el("pack").innerHTML = "";
+        el("packCountLabel").textContent = "0 tropes";
+        return;
+      }
+      el("packCountLabel").textContent = `${state.customPackItems.length} tropes`;
+      el("pack").innerHTML = `
+        <div class="pack-note">
+          <strong>${escapeHtml(state.pack.label)}</strong>
+          <p>${escapeHtml(state.pack.author_note || "")}</p>
+          <p class="muted">${escapeHtml(state.pack.lore_prompt || "")}</p>
+          ${qualityPanel(state.pack.quality)}
+        </div>
+        ${state.customPackItems.map((item, index) => `
+          <div class="pack-item ${item.locked ? "locked" : ""}">
+            <div>
+              <strong>${escapeHtml(item.name)}</strong>
+              <span class="muted">${escapeHtml(item.role)} - ${escapeHtml(item.overuse_risk || "")}${item.locked ? " - locked" : ""}</span>
+              <div>${escapeHtml(item.use_in_story || "")}</div>
+            </div>
+            <button class="icon-button lock-button" title="${item.locked ? "Unlock" : "Lock"}" data-index="${index}">${item.locked ? "U" : "L"}</button>
+            <button class="icon-button remove-button" title="Remove" data-index="${index}">x</button>
+          </div>
+        `).join("")}
+      `;
+      [...el("pack").querySelectorAll(".lock-button")].forEach((button) => button.addEventListener("click", () => {
+        const item = state.customPackItems[Number(button.dataset.index)];
+        item.locked = !item.locked;
+        renderPack();
+      }));
+      [...el("pack").querySelectorAll(".remove-button")].forEach((button) => button.addEventListener("click", async () => {
+        state.customPackItems.splice(Number(button.dataset.index), 1);
+        await updatePackQuality();
+        renderPack();
+      }));
+    }
+
+    function qualityPanel(quality) {
+      if (!quality) return "";
+      const checks = quality.checks || [];
+      return `
+        <div class="quality-panel">
+          <div>Quality <span class="quality-score">${quality.score}</span> <span class="muted">${checks.length} checks</span></div>
+          ${checks.slice(0, 5).map((check) => `
+            <div class="quality-check ${escapeHtml(check.severity)}">
+              <strong>${escapeHtml(check.code)}</strong>: ${escapeHtml(check.message)}
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    async function addSelectedToPack() {
+      if (!state.selected) return;
+      if (!state.pack) {
+        state.pack = { label: "Custom Pack", author_note: "", lore_prompt: "", trope_sections: {} };
+      }
+      if (state.customPackItems.some((item) => item.trope_id === state.selected.trope_id)) return;
+      state.customPackItems.push({
+        trope_id: state.selected.trope_id,
+        name: state.selected.name,
+        role: (state.selected.narrative_roles || ["plot"])[0],
+        overuse_risk: state.selected.overuse_risk,
+        genre_fit: state.selected.genre_fit || [],
+        emotional_flavors: state.selected.emotional_flavors || [],
+        parody_potential: state.selected.parody_potential,
+        inversion_potential: state.selected.inversion_potential,
+        use_in_story: `Use ${state.selected.name} as a deliberate story pressure.`,
+        locked: true
+      });
+      await updatePackQuality();
+      renderPack();
+    }
+
+    async function regenerateUnlocked() {
+      if (!state.pack) return;
+      const data = await postJson("/api/regenerate-pack", {
+        mode: el("mode").value,
+        count: Number(el("packCount").value || state.customPackItems.length || 16),
+        seed: Number(el("seed").value || 7) + 1,
+        items: state.customPackItems
+      });
+      state.pack = data.pack;
+      state.customPackItems = flattenPack(state.pack).map((item) => ({ ...item, locked: Boolean(item.locked) }));
+      renderPack();
+    }
+
+    async function savePackToDisk() {
+      if (!state.pack) return;
+      const data = await postJson("/api/save-pack", {
+        name: `${el("mode").value}-edited-pack`,
+        mode: el("mode").value,
+        pack: state.pack,
+        items: state.customPackItems
+      });
+      state.pack = data.pack;
+      state.customPackItems = flattenPack(state.pack).map((item) => ({ ...item, locked: Boolean(item.locked) }));
+      renderPack();
+      el("packCountLabel").textContent = `saved ${state.customPackItems.length} tropes`;
+    }
+
+    async function updatePackQuality() {
+      if (!state.pack) return;
+      const data = await postJson("/api/check-pack", {
+        mode: el("mode").value,
+        pack: state.pack,
+        items: state.customPackItems
+      });
+      state.pack.quality = data.quality;
+    }
+
+    function exportPack(kind) {
+      if (!state.pack) return;
+      const payload = { ...state.pack, edited_tropes: state.customPackItems };
+      const text = kind === "json" ? JSON.stringify(payload, null, 2) : packMarkdown(payload);
+      const blob = new Blob([text], { type: kind === "json" ? "application/json" : "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `trope-pack.${kind === "json" ? "json" : "md"}`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function packMarkdown(pack) {
+      return [
+        `# ${pack.label || "Custom Pack"}`,
+        "",
+        pack.author_note || "",
+        "",
+        pack.lore_prompt || "",
+        "",
+        ...(pack.edited_tropes || []).map((item) => `- **${item.name}** (${item.role}): ${item.use_in_story || ""}`)
+      ].join("\n");
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    }
+
+    el("searchButton").addEventListener("click", runSearch);
+    el("topButton").addEventListener("click", runTop);
+    el("generatePack").addEventListener("click", generatePack);
+    el("regenUnlocked").addEventListener("click", regenerateUnlocked);
+    el("savePack").addEventListener("click", savePackToDisk);
+    el("addSelected").addEventListener("click", addSelectedToPack);
+    el("exportJson").addEventListener("click", () => exportPack("json"));
+    el("exportMarkdown").addEventListener("click", () => exportPack("markdown"));
+    el("query").addEventListener("keydown", (event) => { if (event.key === "Enter") runSearch(); });
+
+    runSearch().then(generatePack).catch((error) => {
+      el("detail").innerHTML = `<p class="risk-high">${escapeHtml(error.message)}</p>`;
+    });
+  </script>
+</body>
+</html>

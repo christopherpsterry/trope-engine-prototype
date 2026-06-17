@@ -1,0 +1,297 @@
+from __future__ import annotations
+
+import json
+import re
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from .curation import load_curation
+from .examples import find_examples
+from .generate import build_pack, build_pack_from_items, regenerate_pack, write_pack_markdown
+from .quality import evaluate_pack
+from .search import (
+    load_trope_stats,
+    record_as_json,
+    related_tropes,
+    resolve_trope,
+    search_tropes,
+    summarize_record,
+    top_tropes,
+)
+from .utils import write_json
+
+
+STATIC_DIR = Path(__file__).with_name("static")
+
+
+class TropeWebState:
+    def __init__(
+        self,
+        *,
+        processed_dir: str | Path,
+        curation_path: str | Path | None = None,
+        enrichment_path: str | Path | None = None,
+    ) -> None:
+        self.processed_dir = Path(processed_dir)
+        self.records = load_trope_stats(self.processed_dir, enrichment_path=enrichment_path)
+        self.curation = load_curation(curation_path)
+
+
+class TropeRequestHandler(BaseHTTPRequestHandler):
+    server_version = "TropeEngine/0.1"
+
+    @property
+    def state(self) -> TropeWebState:
+        return self.server.state  # type: ignore[attr-defined]
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        try:
+            if parsed.path in {"/", "/index.html"}:
+                self._send_file(STATIC_DIR / "index.html", "text/html; charset=utf-8")
+            elif parsed.path == "/api/search":
+                self._api_search(parsed.query)
+            elif parsed.path == "/api/top":
+                self._api_top(parsed.query)
+            elif parsed.path == "/api/trope":
+                self._api_trope(parsed.query)
+            elif parsed.path == "/api/related":
+                self._api_related(parsed.query)
+            elif parsed.path == "/api/examples":
+                self._api_examples(parsed.query)
+            elif parsed.path == "/api/pack":
+                self._api_pack(parsed.query)
+            else:
+                self._send_json({"error": "not found"}, status=HTTPStatus.NOT_FOUND)
+        except Exception as exc:  # pragma: no cover - exercised through manual UI/server checks
+            self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        try:
+            body = self._read_json_body()
+            if parsed.path == "/api/regenerate-pack":
+                self._api_regenerate_pack(body)
+            elif parsed.path == "/api/check-pack":
+                self._api_check_pack(body)
+            elif parsed.path == "/api/save-pack":
+                self._api_save_pack(body)
+            else:
+                self._send_json({"error": "not found"}, status=HTTPStatus.NOT_FOUND)
+        except Exception as exc:  # pragma: no cover - exercised through manual UI/server checks
+            self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+    def _api_search(self, query_string: str) -> None:
+        query = _query(query_string)
+        results = search_tropes(
+            self.state.records,
+            query=_one(query, "q", ""),
+            role=_optional(query, "role"),
+            genre=_optional(query, "genre"),
+            flavor=_optional(query, "flavor"),
+            risk=_optional(query, "risk"),
+            min_examples=_int(query, "min_examples", 0),
+            limit=_int(query, "limit", 25),
+        )
+        self._send_json({"results": results})
+
+    def _api_top(self, query_string: str) -> None:
+        query = _query(query_string)
+        results = top_tropes(
+            self.state.records,
+            role=_optional(query, "role"),
+            genre=_optional(query, "genre"),
+            flavor=_optional(query, "flavor"),
+            risk=_optional(query, "risk"),
+            min_examples=_int(query, "min_examples", 0),
+            sort=_one(query, "sort", "examples"),
+            limit=_int(query, "limit", 25),
+        )
+        self._send_json({"results": results})
+
+    def _api_trope(self, query_string: str) -> None:
+        query = _query(query_string)
+        trope = summarize_record(resolve_trope(self.state.records, _one(query, "id", "")))
+        self._send_json({"trope": trope})
+
+    def _api_related(self, query_string: str) -> None:
+        query = _query(query_string)
+        result = related_tropes(self.state.records, _one(query, "id", ""), limit=_int(query, "limit", 20))
+        self._send_json(result)
+
+    def _api_examples(self, query_string: str) -> None:
+        query = _query(query_string)
+        result = find_examples(
+            self.state.processed_dir,
+            _one(query, "id", ""),
+            records=self.state.records,
+            media=_optional(query, "media"),
+            limit=_int(query, "limit", 8),
+        )
+        self._send_json(result)
+
+    def _api_pack(self, query_string: str) -> None:
+        query = _query(query_string)
+        mode = _one(query, "mode", "serious")
+        count = _int(query, "count", 16)
+        seed = _int(query, "seed", 7)
+        pack = build_pack(
+            self.state.records,
+            mode=mode,
+            count=count,
+            seed=seed,
+            curation=self.state.curation,
+        )
+        self._send_json({"pack": pack})
+
+    def _api_regenerate_pack(self, body: dict[str, Any]) -> None:
+        mode = str(body.get("mode") or "serious")
+        count = int(body.get("count") or 16)
+        seed = int(body.get("seed") or 7)
+        locked_items = [
+            item
+            for item in body.get("items", [])
+            if isinstance(item, dict) and item.get("locked")
+        ]
+        pack = regenerate_pack(
+            self.state.records,
+            mode=mode,
+            count=count,
+            seed=seed,
+            locked_items=locked_items,
+            curation=self.state.curation,
+        )
+        self._send_json({"pack": pack})
+
+    def _api_check_pack(self, body: dict[str, Any]) -> None:
+        pack = body.get("pack") if isinstance(body.get("pack"), dict) else {}
+        items = body.get("items")
+        mode = str(body.get("mode") or pack.get("mode") or "serious")
+        if isinstance(items, list):
+            pack = build_pack_from_items([item for item in items if isinstance(item, dict)], mode=mode, curation=self.state.curation)
+        self._send_json({"quality": evaluate_pack(pack, mode=mode)})
+
+    def _api_save_pack(self, body: dict[str, Any]) -> None:
+        mode = str(body.get("mode") or "serious")
+        name = str(body.get("name") or "custom-pack")
+        raw_items = body.get("items") or []
+        if not isinstance(raw_items, list):
+            raise ValueError("items must be a list")
+        pack = build_pack_from_items([item for item in raw_items if isinstance(item, dict)], mode=mode, curation=self.state.curation)
+        source_pack = body.get("pack") if isinstance(body.get("pack"), dict) else {}
+        for field in ["label", "author_note", "lore_prompt", "outline_constraints"]:
+            if source_pack.get(field):
+                pack[field] = source_pack[field]
+        pack["edited_tropes"] = raw_items
+        pack["quality"] = evaluate_pack(pack, mode=mode)
+
+        output_dir = self.state.processed_dir / "packs" / "custom"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        slug = _slugify_filename(name)
+        json_path = output_dir / f"{slug}.json"
+        markdown_path = output_dir / f"{slug}.md"
+        write_json(json_path, pack)
+        write_pack_markdown(markdown_path, pack)
+        self._send_json(
+            {
+                "pack": pack,
+                "outputs": {
+                    "json": str(json_path),
+                    "markdown": str(markdown_path),
+                },
+            }
+        )
+
+    def _send_file(self, path: Path, content_type: str) -> None:
+        if not path.exists():
+            self._send_json({"error": f"missing static file: {path}"}, status=HTTPStatus.NOT_FOUND)
+            return
+        data = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _send_json(self, payload: Any, *, status: HTTPStatus = HTTPStatus.OK) -> None:
+        data = record_as_json(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _read_json_body(self) -> dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0:
+            return {}
+        raw = self.rfile.read(length)
+        payload = json.loads(raw.decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Expected a JSON object.")
+        return payload
+
+
+class TropeHTTPServer(ThreadingHTTPServer):
+    def __init__(self, server_address: tuple[str, int], state: TropeWebState) -> None:
+        super().__init__(server_address, TropeRequestHandler)
+        self.state = state
+
+
+def run_server(
+    *,
+    processed_dir: str | Path = "data/processed",
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    curation_path: str | Path | None = None,
+    enrichment_path: str | Path | None = None,
+) -> None:
+    state = TropeWebState(
+        processed_dir=processed_dir,
+        curation_path=curation_path,
+        enrichment_path=enrichment_path,
+    )
+    server = TropeHTTPServer((host, port), state)
+    print(f"Serving trope UI at http://{host}:{port}")
+    print(f"Loaded {len(state.records):,} trope records from {Path(processed_dir)}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+def _query(query_string: str) -> dict[str, list[str]]:
+    return parse_qs(query_string, keep_blank_values=False)
+
+
+def _one(query: dict[str, list[str]], key: str, default: str) -> str:
+    values = query.get(key)
+    if not values:
+        return default
+    return values[0]
+
+
+def _optional(query: dict[str, list[str]], key: str) -> str | None:
+    value = _one(query, key, "").strip()
+    return value or None
+
+
+def _int(query: dict[str, list[str]], key: str, default: int) -> int:
+    value = _one(query, key, "")
+    try:
+        return int(value)
+    except ValueError:
+        return default
+
+
+def _slugify_filename(value: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9._-]+", "-", value).strip("-._").lower()
+    return slug or "custom-pack"
