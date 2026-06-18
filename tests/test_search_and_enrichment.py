@@ -8,7 +8,7 @@ from trope_engine.enrichment import apply_enrichment
 from trope_engine.generate import regenerate_pack
 from trope_engine.llm import extract_structured_response
 from trope_engine.quality import evaluate_pack
-from trope_engine.search import related_tropes, search_tropes, top_tropes
+from trope_engine.search import related_tropes, search_tropes, summarize_record, top_tropes
 from trope_engine.utils import write_jsonl
 
 
@@ -70,6 +70,14 @@ class SearchTests(TestCase):
     def test_top_tropes_sorts_by_inversion(self) -> None:
         results = top_tropes(SAMPLE_RECORDS, genre="fantasy", sort="inversion", limit=2)
         self.assertEqual([record["trope_id"] for record in results], ["t1", "t2"])
+
+    def test_summary_can_keep_full_description_for_detail_views(self) -> None:
+        long_description = "A" * 320
+        record = {**SAMPLE_RECORDS[0], "description": long_description}
+        preview = summarize_record(record)
+        detail = summarize_record(record, full_description=True)
+        self.assertTrue(preview["description"].endswith("..."))
+        self.assertEqual(detail["description"], long_description)
 
 
 class CurationTests(TestCase):

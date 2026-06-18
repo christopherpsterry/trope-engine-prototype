@@ -117,7 +117,7 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
 
     def _api_trope(self, query_string: str) -> None:
         query = _query(query_string)
-        trope = summarize_record(resolve_trope(self.state.records, _one(query, "id", "")))
+        trope = summarize_record(resolve_trope(self.state.records, _one(query, "id", "")), full_description=True)
         self._send_json({"trope": trope})
 
     def _api_related(self, query_string: str) -> None:

@@ -48,8 +48,9 @@ def effective_tags(record: SearchRecord) -> dict[str, Any]:
     return record.get("effective_tags") or record.get("llm_tags") or record.get("heuristic_tags", {})
 
 
-def summarize_record(record: SearchRecord) -> SearchRecord:
+def summarize_record(record: SearchRecord, *, full_description: bool = False) -> SearchRecord:
     tags = effective_tags(record)
+    description = record.get("description", "")
     return {
         "trope_id": record.get("trope_id"),
         "name": record.get("display_name") or record.get("name"),
@@ -62,7 +63,7 @@ def summarize_record(record: SearchRecord) -> SearchRecord:
         "overuse_risk": tags.get("overuse_risk"),
         "parody_potential": tags.get("parody_potential"),
         "inversion_potential": tags.get("inversion_potential"),
-        "description": preview(record.get("description", ""), 260),
+        "description": description if full_description else preview(description, 260),
     }
 
 
@@ -151,7 +152,7 @@ def related_tropes(records: Iterable[SearchRecord], key: str, *, limit: int = 20
         summary["jaccard"] = neighbor.get("jaccard", 0.0)
         related.append(summary)
     return {
-        "trope": summarize_record(base),
+        "trope": summarize_record(base, full_description=True),
         "related": related,
     }
 

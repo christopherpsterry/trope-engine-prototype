@@ -234,7 +234,7 @@ def cmd_search_tropes(args: argparse.Namespace) -> int:
 
 def cmd_show_trope(args: argparse.Namespace) -> int:
     records = load_trope_stats(args.processed_dir, enrichment_path=args.enrichment)
-    record = summarize_record(resolve_trope(records, args.trope))
+    record = summarize_record(resolve_trope(records, args.trope), full_description=True)
     if args.json:
         print(record_as_json(record))
     else:
