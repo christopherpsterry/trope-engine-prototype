@@ -25,6 +25,7 @@ Do not commit raw or generated dataset files. The repository ignores:
 - `TVTropesData/`
 - `tvtropes/`
 - `data/processed/`
+- `data/enrichment/`
 
 Generated outputs should be reproduced locally with:
 
@@ -46,3 +47,4 @@ python -m trope_engine serve-ui --port 8765
 - Add new data sources as optional enrichment modules rather than changing the core TV Tropes loader.
 - Keep LLM or Reddit-derived labels in separate enrichment files and merge them at read time.
 - Keep saved UI packs under ignored local data paths unless they are intentionally promoted to small fixtures.
+- Keep committed fixtures small, deterministic, and free of raw dataset excerpts.

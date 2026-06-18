@@ -9,8 +9,10 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .curation import load_curation
-from .examples import find_examples
+from .enrichment import export_enrichment_batch
+from .examples import examples_index_metadata, find_examples
 from .generate import build_pack, build_pack_from_items, regenerate_pack, write_pack_markdown
+from .packs import list_saved_packs, load_saved_pack, saved_pack_id
 from .quality import evaluate_pack
 from .search import (
     load_trope_stats,
@@ -36,7 +38,9 @@ class TropeWebState:
         enrichment_path: str | Path | None = None,
     ) -> None:
         self.processed_dir = Path(processed_dir)
+        self.enrichment_path = Path(enrichment_path) if enrichment_path else None
         self.records = load_trope_stats(self.processed_dir, enrichment_path=enrichment_path)
+        self.enriched_record_count = sum(1 for record in self.records if record.get("llm_tags"))
         self.curation = load_curation(curation_path)
 
 
@@ -64,6 +68,12 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
                 self._api_examples(parsed.query)
             elif parsed.path == "/api/pack":
                 self._api_pack(parsed.query)
+            elif parsed.path == "/api/saved-packs":
+                self._api_saved_packs()
+            elif parsed.path == "/api/saved-pack":
+                self._api_saved_pack(parsed.query)
+            elif parsed.path == "/api/enrichment-status":
+                self._api_enrichment_status()
             else:
                 self._send_json({"error": "not found"}, status=HTTPStatus.NOT_FOUND)
         except Exception as exc:  # pragma: no cover - exercised through manual UI/server checks
@@ -79,6 +89,8 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
                 self._api_check_pack(body)
             elif parsed.path == "/api/save-pack":
                 self._api_save_pack(body)
+            elif parsed.path == "/api/export-enrichment-batch":
+                self._api_export_enrichment_batch(body)
             else:
                 self._send_json({"error": "not found"}, status=HTTPStatus.NOT_FOUND)
         except Exception as exc:  # pragma: no cover - exercised through manual UI/server checks
@@ -150,6 +162,34 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
         )
         self._send_json({"pack": pack})
 
+    def _api_saved_packs(self) -> None:
+        self._send_json({"packs": list_saved_packs(self.state.processed_dir)})
+
+    def _api_saved_pack(self, query_string: str) -> None:
+        query = _query(query_string)
+        pack_id = _one(query, "id", "")
+        pack = load_saved_pack(self.state.processed_dir, pack_id)
+        self._send_json({"id": pack_id, "pack": pack})
+
+    def _api_enrichment_status(self) -> None:
+        default_enrichment_path = self.state.processed_dir / "trope_enrichment.jsonl"
+        index_metadata = examples_index_metadata(self.state.processed_dir)
+        self._send_json(
+            {
+                "loaded": self.state.enrichment_path is not None,
+                "path": str(self.state.enrichment_path) if self.state.enrichment_path else None,
+                "default_path": str(default_enrichment_path),
+                "default_exists": default_enrichment_path.exists(),
+                "enriched_records": self.state.enriched_record_count,
+                "records": len(self.state.records),
+                "examples_index": {
+                    "exists": bool(index_metadata),
+                    "path": str(self.state.processed_dir / "index" / "examples.sqlite3"),
+                    "metadata": index_metadata,
+                },
+            }
+        )
+
     def _api_regenerate_pack(self, body: dict[str, Any]) -> None:
         mode = str(body.get("mode") or "serious")
         count = int(body.get("count") or 16)
@@ -201,9 +241,34 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
         self._send_json(
             {
                 "pack": pack,
+                "id": saved_pack_id(self.state.processed_dir, json_path),
                 "outputs": {
                     "json": str(json_path),
                     "markdown": str(markdown_path),
+                },
+            }
+        )
+
+    def _api_export_enrichment_batch(self, body: dict[str, Any]) -> None:
+        limit = max(1, min(1000, int(body.get("limit") or 100)))
+        min_examples = max(0, int(body.get("min_examples") or 25))
+        output_path = self.state.processed_dir.parent / "enrichment" / "ui_enrichment_requests.jsonl"
+        summary = export_enrichment_batch(
+            self.state.processed_dir,
+            out_path=output_path,
+            query=str(body.get("query") or ""),
+            role=_body_optional(body, "role"),
+            genre=_body_optional(body, "genre"),
+            min_examples=min_examples,
+            limit=limit,
+        )
+        enrichment_output = self.state.processed_dir / "trope_enrichment.jsonl"
+        self._send_json(
+            {
+                "summary": summary,
+                "commands": {
+                    "classify": f'python -m trope_engine classify-enrichment "{summary["output"]}" --out "{enrichment_output}" --model YOUR_MODEL_ID',
+                    "serve": f'python -m trope_engine serve-ui --enrichment "{enrichment_output}"',
                 },
             }
         )
@@ -281,6 +346,11 @@ def _one(query: dict[str, list[str]], key: str, default: str) -> str:
 
 def _optional(query: dict[str, list[str]], key: str) -> str | None:
     value = _one(query, key, "").strip()
+    return value or None
+
+
+def _body_optional(body: dict[str, Any], key: str) -> str | None:
+    value = str(body.get(key) or "").strip()
     return value or None
 
 

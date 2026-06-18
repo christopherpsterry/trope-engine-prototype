@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .analytics import compute_analytics
 from .enrichment import apply_enrichment, export_enrichment_batch
-from .examples import find_examples
+from .examples import build_examples_index, find_examples
 from .generate import MODE_LABELS, generate_pack_files
 from .llm import classify_enrichment_requests
 from .normalize import normalize_dataset
@@ -55,6 +55,14 @@ def build_parser() -> argparse.ArgumentParser:
     analytics_parser.add_argument("--top-pairs", type=int, default=10000)
     analytics_parser.add_argument("--max-tropes-per-work", type=int, default=40)
     analytics_parser.set_defaults(func=cmd_analytics)
+
+    index_parser = subparsers.add_parser("build-index", help="Build local SQLite indexes for faster UI/example lookups.")
+    index_parser.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    index_parser.add_argument("--out", type=Path, default=None)
+    index_parser.add_argument("--max-examples-per-trope", type=int, default=8)
+    index_parser.add_argument("--max-examples-per-media", type=int, default=3)
+    index_parser.add_argument("--text-limit", type=int, default=700)
+    index_parser.set_defaults(func=cmd_build_index)
 
     search_parser = subparsers.add_parser("search-tropes", help="Search trope stats by text and heuristic filters.")
     add_processed_arg(search_parser)
@@ -156,6 +164,10 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--limit-per-media", type=int, default=None, help="Optional per-media example-row limit.")
     build.add_argument("--top-pairs", type=int, default=10000)
     build.add_argument("--max-tropes-per-work", type=int, default=40)
+    build.add_argument("--skip-example-index", action="store_true", help="Skip the local examples SQLite index.")
+    build.add_argument("--index-max-examples-per-trope", type=int, default=8)
+    build.add_argument("--index-max-examples-per-media", type=int, default=3)
+    build.add_argument("--index-text-limit", type=int, default=700)
     build.add_argument("--pack-count", type=int, default=16)
     build.add_argument("--seed", type=int, default=7)
     build.add_argument("--curation", type=Path, default=None, help="Optional pack curation JSON config.")
@@ -213,6 +225,19 @@ def cmd_analytics(args: argparse.Namespace) -> int:
     )
     print(f"Computed stats for {summary['trope_stats']:,} tropes")
     print(f"Wrote {summary['cooccurrence_pairs']:,} co-occurrence pairs")
+    return 0
+
+
+def cmd_build_index(args: argparse.Namespace) -> int:
+    summary = build_examples_index(
+        args.processed_dir,
+        out_path=args.out,
+        max_examples_per_trope=args.max_examples_per_trope,
+        max_examples_per_media=args.max_examples_per_media,
+        text_limit=args.text_limit,
+    )
+    print(f"Indexed {summary['indexed_rows']:,} examples for {summary['indexed_tropes']:,} tropes")
+    print(f"Wrote {summary['output']}")
     return 0
 
 
@@ -393,6 +418,15 @@ def cmd_build(args: argparse.Namespace) -> int:
         max_tropes_per_work=args.max_tropes_per_work,
     )
     print(f"Computed {analytics['cooccurrence_pairs']:,} co-occurrence pairs")
+
+    if not args.skip_example_index:
+        index = build_examples_index(
+            args.out_dir,
+            max_examples_per_trope=args.index_max_examples_per_trope,
+            max_examples_per_media=args.index_max_examples_per_media,
+            text_limit=args.index_text_limit,
+        )
+        print(f"Indexed {index['indexed_rows']:,} examples")
 
     for mode in ["serious", "parody", "anti"]:
         pack = generate_pack_files(

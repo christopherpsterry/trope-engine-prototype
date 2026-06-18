@@ -9,6 +9,7 @@ TVTropesData/TVTropesData/*.csv
 -> inspect
 -> normalize
 -> analytics
+-> build-index
 -> generate-pack
 ```
 
@@ -23,7 +24,8 @@ TVTropesData/TVTropesData/*.csv
 - `trope_engine.curation`: pack include/exclude/preference config handling.
 - `trope_engine.enrichment`: offline LLM classification batch export and returned-tag normalization.
 - `trope_engine.llm`: optional OpenAI-compatible Responses API client for structured enrichment classification.
-- `trope_engine.examples`: streaming example lookup from normalized occurrence records.
+- `trope_engine.examples`: SQLite example-index generation plus fallback streaming lookup from normalized occurrence records.
+- `trope_engine.packs`: saved-pack listing and safe local pack loading helpers.
 - `trope_engine.quality`: deterministic pack quality checks.
 - `trope_engine.generate`: pack selection and JSON/Markdown author-note output.
 - `trope_engine.web`: local HTTP server and JSON API for the browser UI.
@@ -51,8 +53,10 @@ The committed project should contain code, tests, docs, and small fixtures only.
 
 - The pipeline streams raw CSV rows to avoid loading the 1.9M occurrence table into memory during normalization.
 - Co-occurrence computation caps very dense works with `--max-tropes-per-work` to keep pair counts tractable.
+- The example index stores only representative examples per trope, keeping UI detail lookup fast without committing generated data.
 - The current pack generator is deterministic for a given seed.
 - The browser UI is local-only and reads from the same processed JSONL files as the CLI.
 - Optional LLM output is stored as a separate enrichment JSONL and merged at read time.
 - Edited packs are saved under ignored local output paths, not committed source paths.
+- The UI can export LLM enrichment request batches, but API-key classification stays in the CLI boundary.
 - Heuristic tags are useful first-pass signals, not editorial truth.

@@ -203,6 +203,51 @@
       gap: 6px;
       align-items: center;
     }
+    .pack-action-controls {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(74px, 1fr));
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .pack-load-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 72px 82px;
+      gap: 6px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ai-tools {
+      display: grid;
+      gap: 6px;
+      padding: 8px 10px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ai-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ai-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 72px 108px;
+      gap: 6px;
+    }
+    .command-output {
+      display: block;
+      max-height: 74px;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f8fafc;
+      color: #37404a;
+      padding: 6px;
+      font-size: 12px;
+    }
+    .command-output:empty { display: none; }
     .pack-body {
       padding: 10px;
       overflow: auto;
@@ -300,6 +345,17 @@
       }
       #query { grid-column: 1 / -1; }
       main { padding: 8px; }
+      section {
+        height: auto;
+        min-height: 0;
+      }
+      .scroll,
+      .detail,
+      .pack-body {
+        flex: none;
+        max-height: 520px;
+      }
+      .pack-body { min-height: 360px; }
       .section-head {
         align-items: stretch;
         flex-direction: column;
@@ -310,6 +366,11 @@
       .pack-controls select,
       .pack-controls button {
         grid-column: 1 / -1;
+      }
+      .pack-action-controls,
+      .pack-load-controls,
+      .ai-controls {
+        grid-template-columns: minmax(0, 1fr);
       }
       .metric-grid { grid-template-columns: 1fr; }
     }
@@ -400,23 +461,54 @@
         </div>
       </div>
       <div class="section-head">
-        <button id="regenUnlocked" class="secondary">Regen Open</button>
-        <button id="savePack" class="secondary">Save</button>
-        <button id="exportJson" class="secondary">JSON</button>
-        <button id="exportMarkdown" class="secondary">Markdown</button>
+        <div class="pack-action-controls">
+          <button id="regenUnlocked" class="secondary">Regen Open</button>
+          <button id="savePack" class="secondary">Save</button>
+          <button id="exportJson" class="secondary">JSON</button>
+          <button id="exportMarkdown" class="secondary">Markdown</button>
+        </div>
         <span id="packCountLabel" class="count">0 tropes</span>
+      </div>
+      <div class="pack-load-controls">
+        <select id="savedPacks">
+          <option value="">Saved packs</option>
+        </select>
+        <button id="loadSavedPack" class="secondary">Load</button>
+        <button id="refreshSavedPacks" class="secondary">Refresh</button>
+      </div>
+      <div class="ai-tools">
+        <div class="ai-header">
+          <strong>AI</strong>
+          <span id="enrichmentStatus" class="muted">Checking</span>
+        </div>
+        <div class="ai-controls">
+          <input id="aiQuery" type="search" placeholder="Batch query">
+          <input id="aiLimit" type="number" min="1" max="1000" value="100" title="Limit">
+          <button id="exportEnrichment" class="secondary">Export Batch</button>
+        </div>
+        <code id="aiCommand" class="command-output"></code>
       </div>
       <div id="pack" class="pack-body"></div>
     </section>
   </main>
   <script>
-    const state = { results: [], selected: null, related: [], examples: [], pack: null, customPackItems: [] };
+    const state = {
+      results: [],
+      selected: null,
+      related: [],
+      examples: [],
+      pack: null,
+      customPackItems: [],
+      savedPacks: [],
+      enrichmentStatus: null
+    };
 
     const el = (id) => document.getElementById(id);
     const params = (obj) => new URLSearchParams(Object.entries(obj).filter(([, value]) => value !== "" && value !== null && value !== undefined));
 
-    async function getJson(path, query) {
-      const res = await fetch(`${path}?${params(query)}`);
+    async function getJson(path, query = {}) {
+      const queryString = params(query).toString();
+      const res = await fetch(queryString ? `${path}?${queryString}` : path);
       if (!res.ok) throw new Error((await res.json()).error || res.statusText);
       return res.json();
     }
@@ -542,6 +634,9 @@
     }
 
     function flattenPack(pack) {
+      if (Array.isArray(pack.edited_tropes)) {
+        return pack.edited_tropes.map((item) => ({ ...item, role: item.role || "" }));
+      }
       const items = [];
       Object.entries(pack.trope_sections || {}).forEach(([role, entries]) => {
         entries.forEach((entry) => items.push({ ...entry, role }));
@@ -648,6 +743,7 @@
       state.pack = data.pack;
       state.customPackItems = flattenPack(state.pack).map((item) => ({ ...item, locked: Boolean(item.locked) }));
       renderPack();
+      await refreshSavedPacks(data.id);
       el("packCountLabel").textContent = `saved ${state.customPackItems.length} tropes`;
     }
 
@@ -686,6 +782,72 @@
       ].join("\n");
     }
 
+    async function refreshSavedPacks(selectedId = "") {
+      const data = await getJson("/api/saved-packs");
+      state.savedPacks = data.packs || [];
+      el("savedPacks").innerHTML = [
+        `<option value="">Saved packs</option>`,
+        ...state.savedPacks.map((pack) => {
+          const label = `${pack.kind === "custom" ? "Custom" : "Generated"} - ${pack.label || pack.name} (${pack.mode || "pack"})`;
+          return `<option value="${escapeHtml(pack.id)}">${escapeHtml(label)}</option>`;
+        })
+      ].join("");
+      if (selectedId) el("savedPacks").value = selectedId;
+    }
+
+    async function loadSavedPack() {
+      const id = el("savedPacks").value;
+      if (!id) return;
+      const data = await getJson("/api/saved-pack", { id });
+      state.pack = data.pack;
+      if (state.pack.mode && [...el("mode").options].some((option) => option.value === state.pack.mode)) {
+        el("mode").value = state.pack.mode;
+      }
+      state.customPackItems = flattenPack(state.pack).map((item) => ({ ...item, locked: Boolean(item.locked) }));
+      el("packCount").value = state.customPackItems.length || state.pack.trope_count || el("packCount").value;
+      renderPack();
+    }
+
+    async function refreshEnrichmentStatus() {
+      state.enrichmentStatus = await getJson("/api/enrichment-status");
+      renderEnrichmentStatus();
+    }
+
+    function renderEnrichmentStatus() {
+      const status = state.enrichmentStatus || {};
+      const index = status.examples_index || {};
+      const parts = [];
+      if (status.loaded) {
+        parts.push(`${status.enriched_records || 0} enriched`);
+      } else if (status.default_exists) {
+        parts.push("enrichment file available");
+      } else {
+        parts.push("no enrichment");
+      }
+      if (index.exists) {
+        parts.push(`${index.metadata.indexed_rows || 0} indexed examples`);
+      } else {
+        parts.push("no index");
+      }
+      el("enrichmentStatus").textContent = parts.join(" | ");
+    }
+
+    async function exportEnrichmentBatch() {
+      const data = await postJson("/api/export-enrichment-batch", {
+        query: el("aiQuery").value || el("query").value,
+        role: el("role").value,
+        genre: el("genre").value,
+        limit: Number(el("aiLimit").value || 100),
+        min_examples: 25
+      });
+      el("aiCommand").textContent = [
+        `${data.summary.requests} requests -> ${data.summary.output}`,
+        data.commands.classify,
+        data.commands.serve
+      ].join("\n");
+      await refreshEnrichmentStatus();
+    }
+
     function escapeHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
     }
@@ -695,12 +857,22 @@
     el("generatePack").addEventListener("click", generatePack);
     el("regenUnlocked").addEventListener("click", regenerateUnlocked);
     el("savePack").addEventListener("click", savePackToDisk);
+    el("loadSavedPack").addEventListener("click", loadSavedPack);
+    el("refreshSavedPacks").addEventListener("click", () => refreshSavedPacks());
+    el("exportEnrichment").addEventListener("click", exportEnrichmentBatch);
     el("addSelected").addEventListener("click", addSelectedToPack);
     el("exportJson").addEventListener("click", () => exportPack("json"));
     el("exportMarkdown").addEventListener("click", () => exportPack("markdown"));
     el("query").addEventListener("keydown", (event) => { if (event.key === "Enter") runSearch(); });
 
-    runSearch().then(generatePack).catch((error) => {
+    async function init() {
+      await refreshSavedPacks();
+      await refreshEnrichmentStatus();
+      await runSearch();
+      await generatePack();
+    }
+
+    init().catch((error) => {
       el("detail").innerHTML = `<p class="risk-high">${escapeHtml(error.message)}</p>`;
     });
   </script>

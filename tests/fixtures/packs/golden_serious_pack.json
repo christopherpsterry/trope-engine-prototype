@@ -1,0 +1,88 @@
+{
+  "edited_tropes": [
+    {
+      "genre_fit": [
+        "fantasy"
+      ],
+      "name": "Ancient Artifact",
+      "overuse_risk": "medium",
+      "role": "worldbuilding",
+      "trope_id": "ancient-artifact",
+      "use_in_story": "Tie the artifact to law, inheritance, and the cost of old magic."
+    },
+    {
+      "genre_fit": [
+        "fantasy"
+      ],
+      "name": "Reluctant Heir",
+      "overuse_risk": "medium",
+      "role": "character",
+      "trope_id": "reluctant-heir",
+      "use_in_story": "Make the heir's refusal create concrete political pressure."
+    },
+    {
+      "genre_fit": [
+        "fantasy"
+      ],
+      "name": "Broken Prophecy",
+      "overuse_risk": "high",
+      "role": "plot",
+      "trope_id": "broken-prophecy",
+      "use_in_story": "Let the prophecy fail early and force practical choices."
+    },
+    {
+      "genre_fit": [
+        "fantasy"
+      ],
+      "name": "Oath Bound Rival",
+      "overuse_risk": "low",
+      "role": "relationship",
+      "trope_id": "oath-bound-rival",
+      "use_in_story": "Use rivalry as a duty neither character can easily abandon."
+    },
+    {
+      "genre_fit": [
+        "fantasy"
+      ],
+      "name": "Hidden Bloodline",
+      "overuse_risk": "medium",
+      "role": "reveal",
+      "trope_id": "hidden-bloodline",
+      "use_in_story": "Reveal lineage as a liability before it becomes leverage."
+    },
+    {
+      "genre_fit": [
+        "fantasy"
+      ],
+      "name": "Costly Mercy",
+      "overuse_risk": "low",
+      "role": "theme",
+      "trope_id": "costly-mercy",
+      "use_in_story": "Make mercy change alliances and expose a moral debt."
+    },
+    {
+      "genre_fit": [
+        "fantasy"
+      ],
+      "name": "Ritual At The Gate",
+      "overuse_risk": "low",
+      "role": "scene",
+      "trope_id": "ritual-at-the-gate",
+      "use_in_story": "Stage the ritual around logistics, witnesses, and an irreversible cost."
+    },
+    {
+      "genre_fit": [
+        "fantasy"
+      ],
+      "name": "Throne Without Victory",
+      "overuse_risk": "medium",
+      "role": "ending",
+      "trope_id": "throne-without-victory",
+      "use_in_story": "End with power gained at the price of a promise the hero valued."
+    }
+  ],
+  "genre": "fantasy",
+  "label": "Golden Serious Fantasy Pack",
+  "mode": "serious",
+  "trope_count": 8
+}

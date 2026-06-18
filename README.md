@@ -12,6 +12,7 @@ The prototype does not scrape TVTropes, Reddit, or any live site. It uses the lo
 - `data/processed/examples.jsonl`: normalized trope occurrence records across literature, film, and television.
 - `data/processed/trope_stats.jsonl`: frequency, media counts, work coverage, co-occurrence neighbors, and enriched heuristic tags.
 - `data/processed/cooccurrence.jsonl`: top trope pairs that occur in the same work.
+- `data/processed/index/examples.sqlite3`: local representative-example index for fast detail views.
 - `data/processed/packs/*.json` and `*.md`: generated trope packs for serious, parody, and anti-trope fantasy modes.
 - a local browser UI for searching, inspecting, and editing trope packs.
 
@@ -61,6 +62,12 @@ Compute frequency, co-occurrence, and enriched heuristic tags:
 python -m trope_engine analytics
 ```
 
+Build the local example index used by the UI detail panel:
+
+```powershell
+python -m trope_engine build-index
+```
+
 Generate one pack:
 
 ```powershell
@@ -96,6 +103,8 @@ python -m trope_engine classify-enrichment data/enrichment/trope_enrichment_requ
 The classifier uses structured JSON output and writes `data/processed/trope_enrichment.jsonl`. You can pass that file back into search, generation, or the UI with `--enrichment`.
 
 The request format targets the OpenAI Responses API structured-output shape documented at [Structured model outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+
+The UI exposes enrichment status and can export `data/enrichment/ui_enrichment_requests.jsonl` from the current filters. The actual API call stays in the CLI so API keys are not handled by browser code.
 
 Check pack quality:
 
@@ -169,7 +178,7 @@ The pack generator selects literature-backed trope candidates and balances them 
 
 Pack curation lives in `config/pack_curation.json`. It can exclude terms, prefer terms, and force include or exclude specific trope IDs without changing Python code.
 
-The UI can lock specific tropes, regenerate only unlocked slots, save edited packs to `data/processed/packs/custom`, show quality checks, and show representative examples for the selected trope.
+The UI can lock specific tropes, regenerate only unlocked slots, save edited packs to `data/processed/packs/custom`, load saved packs, show quality checks, export LLM enrichment batches, and show representative examples for the selected trope.
 
 Each pack contains:
 
@@ -181,6 +190,7 @@ Each pack contains:
 
 ## Next Useful Steps
 
-- Add curated fixture packs and regression checks for pack quality.
+- Add retry/backoff and resumable writes to the LLM classifier.
+- Add per-trope `use_in_story` editing in the UI.
 - Add Reddit or r/TopCharacterTropes as a separate popularity-signal module later, without making it the primary dataset.
-- Add a persistent lightweight index for faster UI startup on very large derived datasets.
+- Add more indexes if search facets or co-occurrence expansion become slow on larger derived datasets.
