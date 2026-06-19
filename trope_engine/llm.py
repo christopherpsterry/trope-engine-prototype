@@ -116,27 +116,50 @@ def classify_one_request(
     api_url: str = DEFAULT_RESPONSES_URL,
     timeout: int = 90,
 ) -> dict[str, Any]:
+    return call_structured_response(
+        schema_name="trope_enrichment",
+        schema=TROPE_ENRICHMENT_SCHEMA,
+        system_prompt=(
+            "You classify narrative tropes for a fantasy novel planning engine. "
+            "Return only the requested structured JSON. Keep labels concise and practical."
+        ),
+        user_payload=request_record,
+        model=model,
+        api_key=api_key,
+        api_url=api_url,
+        timeout=timeout,
+    )
+
+
+def call_structured_response(
+    *,
+    schema_name: str,
+    schema: dict[str, Any],
+    system_prompt: str,
+    user_payload: dict[str, Any],
+    model: str,
+    api_key: str,
+    api_url: str = DEFAULT_RESPONSES_URL,
+    timeout: int = 90,
+) -> dict[str, Any]:
     payload = {
         "model": model,
         "input": [
             {
                 "role": "system",
-                "content": (
-                    "You classify narrative tropes for a fantasy novel planning engine. "
-                    "Return only the requested structured JSON. Keep labels concise and practical."
-                ),
+                "content": system_prompt,
             },
             {
                 "role": "user",
-                "content": json.dumps(request_record, ensure_ascii=False),
+                "content": json.dumps(user_payload, ensure_ascii=False),
             },
         ],
         "text": {
             "format": {
                 "type": "json_schema",
-                "name": "trope_enrichment",
+                "name": schema_name,
                 "strict": True,
-                "schema": TROPE_ENRICHMENT_SCHEMA,
+                "schema": schema,
             }
         },
     }

@@ -106,6 +106,16 @@ The request format targets the OpenAI Responses API structured-output shape docu
 
 The UI exposes enrichment status and can export `data/enrichment/ui_enrichment_requests.jsonl` from the current filters. The actual API call stays in the CLI so API keys are not handled by browser code.
 
+The UI also includes an AI pack builder. `Draft` builds a local no-key pack from the brief, search signals, and role balance. `AI Build` sends a bounded shortlist of local trope candidates plus the brief to an OpenAI-compatible Responses API and expects structured JSON containing selected trope IDs, roles, rationale, and `use_in_story` notes. Set the API key on the server process, not in browser storage:
+
+```powershell
+$env:OPENAI_API_KEY = "..."
+$env:OPENAI_MODEL = "YOUR_MODEL_ID"
+python -m trope_engine serve-ui --port 8765
+```
+
+You can also type a model name in the UI. The API key is still read server-side from `OPENAI_API_KEY`.
+
 Check pack quality:
 
 ```powershell
@@ -178,7 +188,7 @@ The pack generator selects literature-backed trope candidates and balances them 
 
 Pack curation lives in `config/pack_curation.json`. It can exclude terms, prefer terms, and force include or exclude specific trope IDs without changing Python code.
 
-The UI can lock specific tropes, regenerate only unlocked slots, save edited packs to `data/processed/packs/custom`, load saved packs, show quality checks, export LLM enrichment batches, and show representative examples for the selected trope.
+The UI can lock specific tropes, regenerate only unlocked slots, save edited packs to `data/processed/packs/custom`, load saved packs, show quality checks, draft or AI-build packs from a general story brief, export LLM enrichment batches, and show representative examples for the selected trope.
 
 Each pack contains:
 
@@ -192,5 +202,6 @@ Each pack contains:
 
 - Add retry/backoff and resumable writes to the LLM classifier.
 - Add per-trope `use_in_story` editing in the UI.
+- Add model/provider profiles and cost estimates for AI Build.
 - Add Reddit or r/TopCharacterTropes as a separate popularity-signal module later, without making it the primary dataset.
 - Add more indexes if search facets or co-occurrence expansion become slow on larger derived datasets.

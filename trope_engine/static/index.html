@@ -56,6 +56,17 @@
       min-width: 0;
     }
     input, select { padding: 0 9px; }
+    textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      padding: 7px 9px;
+    }
     button {
       cursor: pointer;
       padding: 0 10px;
@@ -234,6 +245,11 @@
       grid-template-columns: minmax(0, 1fr) 72px 108px;
       gap: 6px;
     }
+    .ai-builder-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 78px 92px;
+      gap: 6px;
+    }
     .command-output {
       display: block;
       max-height: 74px;
@@ -369,7 +385,8 @@
       }
       .pack-action-controls,
       .pack-load-controls,
-      .ai-controls {
+      .ai-controls,
+      .ai-builder-controls {
         grid-template-columns: minmax(0, 1fr);
       }
       .metric-grid { grid-template-columns: 1fr; }
@@ -481,6 +498,12 @@
           <strong>AI</strong>
           <span id="enrichmentStatus" class="muted">Checking</span>
         </div>
+        <textarea id="aiBrief" placeholder="Story brief"></textarea>
+        <div class="ai-builder-controls">
+          <input id="aiModel" type="text" placeholder="Model">
+          <button id="aiDraftPack" class="secondary">Draft</button>
+          <button id="aiBuildPack" class="primary">AI Build</button>
+        </div>
         <div class="ai-controls">
           <input id="aiQuery" type="search" placeholder="Batch query">
           <input id="aiLimit" type="number" min="1" max="1000" value="100" title="Limit">
@@ -500,7 +523,8 @@
       pack: null,
       customPackItems: [],
       savedPacks: [],
-      enrichmentStatus: null
+      enrichmentStatus: null,
+      aiStatus: null
     };
 
     const el = (id) => document.getElementById(id);
@@ -664,6 +688,7 @@
               <strong>${escapeHtml(item.name)}</strong>
               <span class="muted">${escapeHtml(item.role)} - ${escapeHtml(item.overuse_risk || "")}${item.locked ? " - locked" : ""}</span>
               <div>${escapeHtml(item.use_in_story || "")}</div>
+              ${item.ai_rationale ? `<div class="muted">${escapeHtml(item.ai_rationale)}</div>` : ""}
             </div>
             <button class="icon-button lock-button" title="${item.locked ? "Unlock" : "Lock"}" data-index="${index}">${item.locked ? "U" : "L"}</button>
             <button class="icon-button remove-button" title="Remove" data-index="${index}">x</button>
@@ -813,9 +838,19 @@
       renderEnrichmentStatus();
     }
 
+    async function refreshAiStatus() {
+      const data = await getJson("/api/ai-status", { model: el("aiModel").value });
+      state.aiStatus = data.status;
+      if (!el("aiModel").value && state.aiStatus.model) {
+        el("aiModel").value = state.aiStatus.model;
+      }
+      renderEnrichmentStatus();
+    }
+
     function renderEnrichmentStatus() {
       const status = state.enrichmentStatus || {};
       const index = status.examples_index || {};
+      const ai = state.aiStatus || {};
       const parts = [];
       if (status.loaded) {
         parts.push(`${status.enriched_records || 0} enriched`);
@@ -829,7 +864,45 @@
       } else {
         parts.push("no index");
       }
+      if (ai.ready) {
+        parts.push(`AI ready ${ai.model || ""}`.trim());
+      } else if (ai.api_key_configured) {
+        parts.push("model missing");
+      } else {
+        parts.push("API key missing");
+      }
       el("enrichmentStatus").textContent = parts.join(" | ");
+    }
+
+    async function buildPackWithAi(useLlm) {
+      const prompt = el("aiBrief").value.trim();
+      if (!prompt) {
+        el("aiCommand").textContent = "Enter a story brief first.";
+        return;
+      }
+      el("aiCommand").textContent = useLlm ? "Building with AI..." : "Drafting locally...";
+      try {
+        const data = await postJson("/api/ai-pack", {
+          prompt,
+          mode: el("mode").value,
+          count: Number(el("packCount").value || 16),
+          candidate_limit: 80,
+          model: el("aiModel").value,
+          use_llm: useLlm,
+          items: state.customPackItems
+        });
+        state.pack = data.pack;
+        state.customPackItems = flattenPack(state.pack).map((item) => ({ ...item, locked: Boolean(item.locked) }));
+        renderPack();
+        el("aiCommand").textContent = [
+          `${data.assistant.source} pack - ${data.assistant.candidate_count} candidates`,
+          data.assistant.model ? `model: ${data.assistant.model}` : "",
+          data.assistant.notes || ""
+        ].filter(Boolean).join("\n");
+        await refreshAiStatus();
+      } catch (error) {
+        el("aiCommand").textContent = error.message;
+      }
     }
 
     async function exportEnrichmentBatch() {
@@ -859,6 +932,9 @@
     el("savePack").addEventListener("click", savePackToDisk);
     el("loadSavedPack").addEventListener("click", loadSavedPack);
     el("refreshSavedPacks").addEventListener("click", () => refreshSavedPacks());
+    el("aiDraftPack").addEventListener("click", () => buildPackWithAi(false));
+    el("aiBuildPack").addEventListener("click", () => buildPackWithAi(true));
+    el("aiModel").addEventListener("change", refreshAiStatus);
     el("exportEnrichment").addEventListener("click", exportEnrichmentBatch);
     el("addSelected").addEventListener("click", addSelectedToPack);
     el("exportJson").addEventListener("click", () => exportPack("json"));
@@ -868,6 +944,7 @@
     async function init() {
       await refreshSavedPacks();
       await refreshEnrichmentStatus();
+      await refreshAiStatus();
       await runSearch();
       await generatePack();
     }

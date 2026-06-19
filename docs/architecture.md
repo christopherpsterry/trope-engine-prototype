@@ -21,6 +21,7 @@ TVTropesData/TVTropesData/*.csv
 - `trope_engine.analytics`: trope frequency, work coverage, media counts, and co-occurrence.
 - `trope_engine.tagging`: deterministic heuristic tags for narrative role, genre fit, emotional flavor, overuse risk, parody potential, and inversion potential.
 - `trope_engine.search`: reusable search, top-list, detail, and related-trope functions.
+- `trope_engine.ai_assistant`: local candidate shortlist construction and optional structured LLM pack-building.
 - `trope_engine.curation`: pack include/exclude/preference config handling.
 - `trope_engine.enrichment`: offline LLM classification batch export and returned-tag normalization.
 - `trope_engine.llm`: optional OpenAI-compatible Responses API client for structured enrichment classification.
@@ -59,4 +60,5 @@ The committed project should contain code, tests, docs, and small fixtures only.
 - Optional LLM output is stored as a separate enrichment JSONL and merged at read time.
 - Edited packs are saved under ignored local output paths, not committed source paths.
 - The UI can export LLM enrichment request batches, but API-key classification stays in the CLI boundary.
+- The UI AI pack builder reads `OPENAI_API_KEY` server-side and sends the model only bounded local candidate summaries, not the full corpus.
 - Heuristic tags are useful first-pass signals, not editorial truth.

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from .ai_assistant import ai_assistant_status, build_ai_pack
 from .curation import load_curation
 from .enrichment import export_enrichment_batch
 from .examples import examples_index_metadata, find_examples
@@ -74,6 +75,8 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
                 self._api_saved_pack(parsed.query)
             elif parsed.path == "/api/enrichment-status":
                 self._api_enrichment_status()
+            elif parsed.path == "/api/ai-status":
+                self._api_ai_status(parsed.query)
             else:
                 self._send_json({"error": "not found"}, status=HTTPStatus.NOT_FOUND)
         except Exception as exc:  # pragma: no cover - exercised through manual UI/server checks
@@ -91,6 +94,8 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
                 self._api_save_pack(body)
             elif parsed.path == "/api/export-enrichment-batch":
                 self._api_export_enrichment_batch(body)
+            elif parsed.path == "/api/ai-pack":
+                self._api_ai_pack(body)
             else:
                 self._send_json({"error": "not found"}, status=HTTPStatus.NOT_FOUND)
         except Exception as exc:  # pragma: no cover - exercised through manual UI/server checks
@@ -190,6 +195,10 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
             }
         )
 
+    def _api_ai_status(self, query_string: str) -> None:
+        query = _query(query_string)
+        self._send_json({"status": ai_assistant_status(model=_optional(query, "model"))})
+
     def _api_regenerate_pack(self, body: dict[str, Any]) -> None:
         mode = str(body.get("mode") or "serious")
         count = int(body.get("count") or 16)
@@ -272,6 +281,23 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
                 },
             }
         )
+
+    def _api_ai_pack(self, body: dict[str, Any]) -> None:
+        raw_items = body.get("items") or []
+        locked_items = [item for item in raw_items if isinstance(item, dict) and item.get("locked")]
+        result = build_ai_pack(
+            self.state.records,
+            prompt=str(body.get("prompt") or ""),
+            mode=str(body.get("mode") or "serious"),
+            count=max(4, min(40, int(body.get("count") or 16))),
+            candidate_limit=max(16, min(200, int(body.get("candidate_limit") or 80))),
+            curation=self.state.curation,
+            locked_items=locked_items,
+            use_llm=bool(body.get("use_llm", True)),
+            model=_body_optional(body, "model"),
+            timeout=max(10, min(180, int(body.get("timeout") or 90))),
+        )
+        self._send_json(result)
 
     def _send_file(self, path: Path, content_type: str) -> None:
         if not path.exists():

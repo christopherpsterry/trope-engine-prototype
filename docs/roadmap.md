@@ -11,6 +11,7 @@
 - UI lock/regenerate/save workflow.
 - UI saved-pack loading.
 - UI enrichment status and batch export.
+- UI AI pack builder with local draft mode and optional structured LLM selection.
 - Deterministic pack quality checks.
 - Curated golden pack fixture coverage.
 - Persistent representative-example SQLite index.
@@ -44,6 +45,7 @@ The current client can call an OpenAI-compatible Responses API. Next, harden it 
 - batch cost estimates
 - model/provider profiles
 - fixture tests against mocked API responses
+- explicit UI error states for missing API key, missing model, timeout, and provider errors
 
 Keep LLM output as a separate enrichment file so the raw deterministic pipeline remains reproducible.
 
