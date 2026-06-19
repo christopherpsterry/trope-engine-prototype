@@ -130,6 +130,8 @@ python -m trope_engine serve-ui --port 8765
 
 Then open `http://127.0.0.1:8765`.
 
+CLI defaults resolve local data paths from this repository checkout, so the command can be run from another PowerShell directory. Pass `--processed-dir` when using a different processed dataset.
+
 Run the whole pipeline:
 
 ```powershell

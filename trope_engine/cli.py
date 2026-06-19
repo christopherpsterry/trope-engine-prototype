@@ -25,8 +25,11 @@ from .utils import resolve_raw_dir
 from .web import run_server
 
 
-DEFAULT_RAW_DIR = Path("TVTropesData") / "TVTropesData"
-DEFAULT_PROCESSED_DIR = Path("data") / "processed"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_RAW_DIR = PROJECT_ROOT / "TVTropesData" / "TVTropesData"
+DEFAULT_PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+DEFAULT_DOCS_DIR = PROJECT_ROOT / "docs"
+DEFAULT_ENRICHMENT_DIR = PROJECT_ROOT / "data" / "enrichment"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -38,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     inspect_parser = subparsers.add_parser("inspect", help="Inspect local CSV schema and write documentation.")
     inspect_parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
-    inspect_parser.add_argument("--markdown", type=Path, default=Path("docs") / "dataset_schema.md")
+    inspect_parser.add_argument("--markdown", type=Path, default=DEFAULT_DOCS_DIR / "dataset_schema.md")
     inspect_parser.add_argument("--json", type=Path, default=DEFAULT_PROCESSED_DIR / "schema_summary.json")
     inspect_parser.add_argument("--sample-rows", type=int, default=3)
     inspect_parser.set_defaults(func=cmd_inspect)
@@ -108,7 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     export_parser = subparsers.add_parser("export-enrichment-batch", help="Export JSONL requests for optional LLM trope classification.")
     add_processed_arg(export_parser)
-    export_parser.add_argument("--out", type=Path, default=Path("data") / "enrichment" / "trope_enrichment_requests.jsonl")
+    export_parser.add_argument("--out", type=Path, default=DEFAULT_ENRICHMENT_DIR / "trope_enrichment_requests.jsonl")
     export_parser.add_argument("--query", default="")
     export_parser.add_argument("--role", default=None)
     export_parser.add_argument("--genre", default=None)
@@ -159,7 +162,7 @@ def build_parser() -> argparse.ArgumentParser:
     build = subparsers.add_parser("build", help="Run inspect, normalize, analytics, and all pack generators.")
     build.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     build.add_argument("--out-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
-    build.add_argument("--docs-dir", type=Path, default=Path("docs"))
+    build.add_argument("--docs-dir", type=Path, default=DEFAULT_DOCS_DIR)
     build.add_argument("--limit", type=int, default=None, help="Optional total example-row limit for smoke tests.")
     build.add_argument("--limit-per-media", type=int, default=None, help="Optional per-media example-row limit.")
     build.add_argument("--top-pairs", type=int, default=10000)
