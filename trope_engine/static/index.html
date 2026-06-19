@@ -56,6 +56,26 @@
       min-width: 0;
     }
     input, select { padding: 0 9px; }
+    label { min-width: 0; }
+    .field {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+    .field-label {
+      color: #4e5966;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .field-help {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    .button-field {
+      align-self: end;
+    }
     textarea {
       width: 100%;
       min-height: 76px;
@@ -210,27 +230,35 @@
     }
     .pack-controls {
       display: grid;
-      grid-template-columns: minmax(88px, 1fr) 72px 72px 88px;
-      gap: 6px;
-      align-items: center;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      align-items: end;
     }
     .pack-action-controls {
       display: grid;
-      grid-template-columns: repeat(4, minmax(74px, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 6px;
       min-width: 0;
       flex: 1;
     }
     .pack-load-controls {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 72px 82px;
-      gap: 6px;
+      grid-template-columns: minmax(0, 1fr) 96px 112px;
+      gap: 8px;
       padding: 8px 10px;
       border-bottom: 1px solid var(--line);
+      align-items: end;
+    }
+    .pack-action-controls button,
+    .pack-load-controls button,
+    .ai-tools button {
+      height: auto;
+      min-height: 34px;
+      white-space: normal;
     }
     .ai-tools {
       display: grid;
-      gap: 6px;
+      gap: 10px;
       padding: 8px 10px 10px;
       border-bottom: 1px solid var(--line);
     }
@@ -242,13 +270,24 @@
     }
     .ai-controls {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 72px 108px;
-      gap: 6px;
+      grid-template-columns: minmax(0, 1fr) minmax(72px, 0.45fr) minmax(132px, 0.65fr);
+      gap: 8px;
+      align-items: end;
     }
     .ai-builder-controls {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 78px 92px;
+      grid-template-columns: minmax(0, 1fr) 90px 104px;
+      gap: 8px;
+      align-items: end;
+    }
+    .ai-subsection {
+      display: grid;
       gap: 6px;
+      min-width: 0;
+    }
+    .subsection-title {
+      font-weight: 750;
+      line-height: 1.2;
     }
     .command-output {
       display: block;
@@ -277,7 +316,7 @@
     }
     .pack-item {
       display: grid;
-      grid-template-columns: 1fr 34px 34px;
+      grid-template-columns: 1fr 72px 72px;
       gap: 8px;
       align-items: start;
       padding: 8px 0;
@@ -292,10 +331,10 @@
     }
     .pack-item strong { display: block; }
     .icon-button {
-      width: 34px;
+      width: 72px;
       padding: 0;
-      font-size: 18px;
-      line-height: 1;
+      font-size: 12px;
+      line-height: 1.15;
     }
     .related-list {
       display: grid;
@@ -377,11 +416,7 @@
         flex-direction: column;
       }
       .pack-controls {
-        grid-template-columns: minmax(0, 1fr) minmax(64px, 76px);
-      }
-      .pack-controls select,
-      .pack-controls button {
-        grid-column: 1 / -1;
+        grid-template-columns: minmax(0, 1fr);
       }
       .pack-action-controls,
       .pack-load-controls,
@@ -467,47 +502,88 @@
       <div class="section-head">
         <h2>Pack</h2>
         <div class="pack-controls">
-          <select id="mode">
-            <option value="serious">Serious</option>
-            <option value="parody">Parody</option>
-            <option value="anti">Anti</option>
-          </select>
-          <input id="packCount" type="number" min="4" max="40" value="16">
-          <input id="seed" type="number" value="7">
-          <button id="generatePack" class="primary">Build</button>
+          <label class="field">
+            <span class="field-label">Pack mode</span>
+            <select id="mode" title="Select the tone and selection strategy for generated packs.">
+              <option value="serious">Serious</option>
+              <option value="parody">Parody</option>
+              <option value="anti">Anti</option>
+            </select>
+            <span class="field-help">Tone</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Pack size</span>
+            <input id="packCount" type="number" min="4" max="40" value="16" title="Number of tropes to include in a generated pack.">
+            <span class="field-help">Tropes</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Seed</span>
+            <input id="seed" type="number" value="7" title="Repeatable variation number. The same seed produces the same deterministic pack.">
+            <span class="field-help">Variation</span>
+          </label>
+          <div class="field button-field">
+            <button id="generatePack" class="primary" title="Generate a new pack from the selected mode, size, and seed.">Generate Pack</button>
+            <span class="field-help">Uses mode, size, seed</span>
+          </div>
         </div>
       </div>
       <div class="section-head">
         <div class="pack-action-controls">
-          <button id="regenUnlocked" class="secondary">Regen Open</button>
-          <button id="savePack" class="secondary">Save</button>
-          <button id="exportJson" class="secondary">JSON</button>
-          <button id="exportMarkdown" class="secondary">Markdown</button>
+          <button id="regenUnlocked" class="secondary" title="Replace only tropes that are not locked.">Regenerate Unlocked</button>
+          <button id="savePack" class="secondary" title="Save the current edited pack under data/processed/packs/custom.">Save Pack</button>
+          <button id="exportJson" class="secondary" title="Download the current pack as JSON.">Export JSON</button>
+          <button id="exportMarkdown" class="secondary" title="Download the current pack as Markdown.">Export Markdown</button>
         </div>
         <span id="packCountLabel" class="count">0 tropes</span>
       </div>
       <div class="pack-load-controls">
-        <select id="savedPacks">
-          <option value="">Saved packs</option>
-        </select>
-        <button id="loadSavedPack" class="secondary">Load</button>
-        <button id="refreshSavedPacks" class="secondary">Refresh</button>
+        <label class="field">
+          <span class="field-label">Saved pack</span>
+          <select id="savedPacks" title="Previously generated or saved local packs.">
+            <option value="">Choose a saved pack</option>
+          </select>
+          <span class="field-help">Generated and custom packs</span>
+        </label>
+        <button id="loadSavedPack" class="secondary" title="Load the selected saved pack into the editor.">Load Pack</button>
+        <button id="refreshSavedPacks" class="secondary" title="Reload the saved pack list from disk.">Refresh List</button>
       </div>
       <div class="ai-tools">
         <div class="ai-header">
-          <strong>AI</strong>
+          <strong>AI Builder</strong>
           <span id="enrichmentStatus" class="muted">Checking</span>
         </div>
-        <textarea id="aiBrief" placeholder="Story brief"></textarea>
-        <div class="ai-builder-controls">
-          <input id="aiModel" type="text" placeholder="Model">
-          <button id="aiDraftPack" class="secondary">Draft</button>
-          <button id="aiBuildPack" class="primary">AI Build</button>
+        <div class="ai-subsection">
+          <div class="subsection-title">Build pack from brief</div>
+          <label class="field">
+            <span class="field-label">Story brief</span>
+            <textarea id="aiBrief" placeholder="Example: tragic court intrigue with a broken prophecy and secret heir" title="Describe the kind of trope pack you want."></textarea>
+            <span class="field-help">Used by Local Draft and AI Build</span>
+          </label>
+          <div class="ai-builder-controls">
+            <label class="field">
+              <span class="field-label">AI model</span>
+              <input id="aiModel" type="text" placeholder="OPENAI_MODEL" title="Optional model override. If blank, the server uses OPENAI_MODEL.">
+              <span class="field-help">Optional override</span>
+            </label>
+            <button id="aiDraftPack" class="secondary" title="Build a no-API-key draft from local trope search and role balance.">Local Draft</button>
+            <button id="aiBuildPack" class="primary" title="Use the server-side API key and model to select from local candidate tropes.">AI Build</button>
+          </div>
         </div>
-        <div class="ai-controls">
-          <input id="aiQuery" type="search" placeholder="Batch query">
-          <input id="aiLimit" type="number" min="1" max="1000" value="100" title="Limit">
-          <button id="exportEnrichment" class="secondary">Export Batch</button>
+        <div class="ai-subsection">
+          <div class="subsection-title">Export enrichment requests</div>
+          <div class="ai-controls">
+            <label class="field">
+              <span class="field-label">Enrichment query</span>
+              <input id="aiQuery" type="search" placeholder="Optional filter, e.g. prophecy" title="Optional search filter for the tropes to include in the enrichment request file.">
+              <span class="field-help">Blank uses current search</span>
+            </label>
+            <label class="field">
+              <span class="field-label">Batch size</span>
+              <input id="aiLimit" type="number" min="1" max="1000" value="100" title="Maximum number of enrichment requests to export.">
+              <span class="field-help">Requests</span>
+            </label>
+            <button id="exportEnrichment" class="secondary" title="Write JSONL requests for later LLM trope tagging.">Export Enrichment Batch</button>
+          </div>
         </div>
         <code id="aiCommand" class="command-output"></code>
       </div>
@@ -686,12 +762,12 @@
           <div class="pack-item ${item.locked ? "locked" : ""}">
             <div>
               <strong>${escapeHtml(item.name)}</strong>
-              <span class="muted">${escapeHtml(item.role)} - ${escapeHtml(item.overuse_risk || "")}${item.locked ? " - locked" : ""}</span>
+              <span class="muted">${escapeHtml(item.role)} - ${escapeHtml(item.overuse_risk || "")}${item.locked ? " - kept on regenerate" : ""}</span>
               <div>${escapeHtml(item.use_in_story || "")}</div>
               ${item.ai_rationale ? `<div class="muted">${escapeHtml(item.ai_rationale)}</div>` : ""}
             </div>
-            <button class="icon-button lock-button" title="${item.locked ? "Unlock" : "Lock"}" data-index="${index}">${item.locked ? "U" : "L"}</button>
-            <button class="icon-button remove-button" title="Remove" data-index="${index}">x</button>
+            <button class="icon-button lock-button" title="${item.locked ? "Allow this trope to be replaced when regenerating unlocked slots." : "Keep this trope when regenerating unlocked slots."}" data-index="${index}">${item.locked ? "Unlock" : "Lock"}</button>
+            <button class="icon-button remove-button" title="Remove this trope from the current pack." data-index="${index}">Remove</button>
           </div>
         `).join("")}
       `;
@@ -811,7 +887,7 @@
       const data = await getJson("/api/saved-packs");
       state.savedPacks = data.packs || [];
       el("savedPacks").innerHTML = [
-        `<option value="">Saved packs</option>`,
+        `<option value="">Choose a saved pack</option>`,
         ...state.savedPacks.map((pack) => {
           const label = `${pack.kind === "custom" ? "Custom" : "Generated"} - ${pack.label || pack.name} (${pack.mode || "pack"})`;
           return `<option value="${escapeHtml(pack.id)}">${escapeHtml(label)}</option>`;
