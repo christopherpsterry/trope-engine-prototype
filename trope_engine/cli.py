@@ -24,7 +24,6 @@ from .search import (
 from .utils import resolve_raw_dir
 from .web import run_server
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RAW_DIR = PROJECT_ROOT / "TVTropesData" / "TVTropesData"
 DEFAULT_PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
@@ -43,7 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     inspect_parser.add_argument("--markdown", type=Path, default=DEFAULT_DOCS_DIR / "dataset_schema.md")
     inspect_parser.add_argument("--json", type=Path, default=DEFAULT_PROCESSED_DIR / "schema_summary.json")
-    inspect_parser.add_argument("--sample-rows", type=int, default=3)
+    inspect_parser.add_argument(
+        "--sample-rows",
+        type=int,
+        default=0,
+        help="Optional number of sample rows to include in generated schema docs.",
+    )
     inspect_parser.set_defaults(func=cmd_inspect)
 
     normalize_parser = subparsers.add_parser("normalize", help="Normalize raw CSV records into JSONL.")
@@ -470,8 +474,8 @@ def print_table(records: list[dict[str, object]]) -> None:
             str(record.get("trope_id", ""))[: widths[0]],
             str(record.get("name", ""))[: widths[1]],
             str(record.get("example_count", ""))[: widths[2]],
-            ", ".join(record.get("narrative_roles", []))[: widths[3]],
-            ", ".join(record.get("genre_fit", []))[: widths[4]],
+            ", ".join(_string_values(record.get("narrative_roles")))[: widths[3]],
+            ", ".join(_string_values(record.get("genre_fit")))[: widths[4]],
             str(record.get("overuse_risk", ""))[: widths[5]],
         ]
         print("  ".join(value.ljust(width) for value, width in zip(row, widths, strict=True)))
@@ -480,9 +484,9 @@ def print_table(records: list[dict[str, object]]) -> None:
 def print_trope_detail(record: dict[str, object]) -> None:
     print(f"{record.get('name')} ({record.get('trope_id')})")
     print(f"Examples: {record.get('example_count')} | Works: {record.get('work_count')}")
-    print(f"Roles: {', '.join(record.get('narrative_roles', []))}")
-    print(f"Genres: {', '.join(record.get('genre_fit', []))}")
-    print(f"Flavors: {', '.join(record.get('emotional_flavors', []))}")
+    print(f"Roles: {', '.join(_string_values(record.get('narrative_roles')))}")
+    print(f"Genres: {', '.join(_string_values(record.get('genre_fit')))}")
+    print(f"Flavors: {', '.join(_string_values(record.get('emotional_flavors')))}")
     print(
         f"Risk: {record.get('overuse_risk')} | "
         f"Parody: {record.get('parody_potential')} | "
@@ -490,3 +494,9 @@ def print_trope_detail(record: dict[str, object]) -> None:
     )
     print()
     print(record.get("description") or "")
+
+
+def _string_values(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(item) for item in value]

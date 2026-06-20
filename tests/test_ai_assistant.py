@@ -2,7 +2,6 @@ from unittest import TestCase
 
 from trope_engine.ai_assistant import build_ai_pack, build_candidate_shortlist
 
-
 SAMPLE_RECORDS = [
     {
         "trope_id": "t1",
@@ -110,7 +109,14 @@ class AiAssistantTests(TestCase):
 
     def test_llm_response_selects_local_ids_and_preserves_locked_items(self) -> None:
         def fake_llm(payload: dict[str, object]) -> dict[str, object]:
-            candidate_ids = {item["trope_id"] for item in payload["candidate_tropes"]}  # type: ignore[index]
+            candidate_tropes = payload["candidate_tropes"]
+            self.assertIsInstance(candidate_tropes, list)
+            assert isinstance(candidate_tropes, list)
+            candidate_ids = {
+                item["trope_id"]
+                for item in candidate_tropes
+                if isinstance(item, dict)
+            }
             self.assertIn("t1", candidate_ids)
             return {
                 "label": "AI Court Intrigue Pack",

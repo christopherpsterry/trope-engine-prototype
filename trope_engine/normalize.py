@@ -1,20 +1,21 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from .tagging import tag_trope
 from .utils import (
     CORE_MEDIA_FILES,
     clean_text,
     iter_csv,
+    resolve_raw_dir,
     slugify,
     split_camel,
     stable_id,
     write_json,
     write_jsonl,
-    resolve_raw_dir,
 )
 
 
@@ -85,7 +86,7 @@ def iter_normalized_examples(
                 },
             }
             emitted += 1
-            per_media_count += 1
+            per_media_count += 1  # noqa: SIM113 - explicit counter enforces per-media limit.
 
 
 def normalize_dataset(

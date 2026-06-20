@@ -20,8 +20,14 @@ class TaggingTests(TestCase):
             example_count=100,
             max_example_count=200,
         )
-        self.assertIn("character", tags["narrative_roles"])
-        self.assertIn("fantasy", tags["genre_fit"])
+        narrative_roles = tags["narrative_roles"]
+        genre_fit = tags["genre_fit"]
+        self.assertIsInstance(narrative_roles, list)
+        self.assertIsInstance(genre_fit, list)
+        assert isinstance(narrative_roles, list)
+        assert isinstance(genre_fit, list)
+        self.assertIn("character", narrative_roles)
+        self.assertIn("fantasy", genre_fit)
         self.assertIn(tags["overuse_risk"], {"medium", "high"})
 
     def test_parody_and_inversion_scores_are_present(self) -> None:
@@ -31,5 +37,9 @@ class TaggingTests(TestCase):
             example_count=1000,
             max_example_count=1000,
         )
-        self.assertGreaterEqual(tags["parody_potential"], 0.5)
-        self.assertGreaterEqual(tags["inversion_potential"], 0.5)
+        parody_potential = tags["parody_potential"]
+        inversion_potential = tags["inversion_potential"]
+        assert isinstance(parody_potential, int | float)
+        assert isinstance(inversion_potential, int | float)
+        self.assertGreaterEqual(float(parody_potential), 0.5)
+        self.assertGreaterEqual(float(inversion_potential), 0.5)

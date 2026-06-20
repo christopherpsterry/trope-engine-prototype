@@ -50,6 +50,12 @@ Inspect the downloaded CSVs and write schema docs:
 python -m trope_engine inspect
 ```
 
+Committed schema docs omit raw sample values. For local debugging, write sampled docs to an ignored or scratch path:
+
+```powershell
+python -m trope_engine inspect --sample-rows 1 --markdown docs/local_dataset_schema.md
+```
+
 Normalize the full dataset:
 
 ```powershell
@@ -190,7 +196,9 @@ The pack generator selects literature-backed trope candidates and balances them 
 
 Pack curation lives in `config/pack_curation.json`. It can exclude terms, prefer terms, and force include or exclude specific trope IDs without changing Python code.
 
-The UI can lock specific tropes, regenerate only unlocked slots, save edited packs to `data/processed/packs/custom`, load saved packs, show quality checks, draft or AI-build packs from a general story brief, export LLM enrichment batches, and show representative examples for the selected trope.
+The UI can lock specific tropes, regenerate only unlocked slots, save edited packs to `data/processed/packs/custom`, load saved packs, import/export pack JSON, export Markdown, show quality checks, draft or AI-build packs from a general story brief, export LLM enrichment batches, and show representative examples for the selected trope.
+
+Use JSON as the round-trip project format: export it for backup, versioning, or handoff, then import it later to keep editing. Use Markdown as the compact handoff format for an AI writing tool or drafting app.
 
 Each pack contains:
 

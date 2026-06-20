@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from .utils import iter_jsonl, preview
-
 
 SearchRecord = dict[str, Any]
 
@@ -219,9 +219,7 @@ def _passes_filters(
         return False
     if flavor and flavor not in tags.get("emotional_flavors", []):
         return False
-    if risk and risk != tags.get("overuse_risk"):
-        return False
-    return True
+    return not (risk and risk != tags.get("overuse_risk"))
 
 
 def _sort_value(record: SearchRecord, sort: str) -> float:

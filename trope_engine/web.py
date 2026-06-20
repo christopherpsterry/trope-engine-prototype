@@ -12,7 +12,13 @@ from .ai_assistant import ai_assistant_status, build_ai_pack
 from .curation import load_curation
 from .enrichment import export_enrichment_batch
 from .examples import examples_index_metadata, find_examples
-from .generate import MODE_LABELS, build_pack, build_pack_from_items, regenerate_pack, write_pack_markdown
+from .generate import (
+    MODE_LABELS,
+    build_pack,
+    build_pack_from_items,
+    regenerate_pack,
+    write_pack_markdown,
+)
 from .packs import list_saved_packs, load_saved_pack, saved_pack_id
 from .quality import evaluate_pack, flatten_pack_items
 from .search import (
@@ -25,7 +31,6 @@ from .search import (
     top_tropes,
 )
 from .utils import write_json
-
 
 STATIC_DIR = Path(__file__).with_name("static")
 
@@ -221,11 +226,16 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
         self._send_json({"pack": pack})
 
     def _api_check_pack(self, body: dict[str, Any]) -> None:
-        pack = body.get("pack") if isinstance(body.get("pack"), dict) else {}
+        pack_value = body.get("pack")
+        pack: dict[str, Any] = pack_value if isinstance(pack_value, dict) else {}
         items = body.get("items")
         mode = str(body.get("mode") or pack.get("mode") or "serious")
         if isinstance(items, list):
-            pack = build_pack_from_items([item for item in items if isinstance(item, dict)], mode=mode, curation=self.state.curation)
+            pack = build_pack_from_items(
+                [item for item in items if isinstance(item, dict)],
+                mode=mode,
+                curation=self.state.curation,
+            )
         self._send_json({"quality": evaluate_pack(pack, mode=mode)})
 
     def _api_save_pack(self, body: dict[str, Any]) -> None:
@@ -234,8 +244,13 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
         raw_items = body.get("items") or []
         if not isinstance(raw_items, list):
             raise ValueError("items must be a list")
-        pack = build_pack_from_items([item for item in raw_items if isinstance(item, dict)], mode=mode, curation=self.state.curation)
-        source_pack = body.get("pack") if isinstance(body.get("pack"), dict) else {}
+        pack = build_pack_from_items(
+            [item for item in raw_items if isinstance(item, dict)],
+            mode=mode,
+            curation=self.state.curation,
+        )
+        source_pack_value = body.get("pack")
+        source_pack: dict[str, Any] = source_pack_value if isinstance(source_pack_value, dict) else {}
         for field in ["label", "author_note", "lore_prompt", "outline_constraints"]:
             if source_pack.get(field):
                 pack[field] = source_pack[field]
@@ -261,7 +276,8 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
         )
 
     def _api_import_pack(self, body: dict[str, Any]) -> None:
-        source_pack = body.get("pack") if isinstance(body.get("pack"), dict) else body
+        source_pack_value = body.get("pack")
+        source_pack: dict[str, Any] = source_pack_value if isinstance(source_pack_value, dict) else body
         pack = normalize_imported_pack(source_pack, curation=self.state.curation)
         self._send_json({"pack": pack})
 

@@ -11,7 +11,6 @@ from typing import Any
 from .enrichment import apply_enrichment
 from .utils import iter_jsonl, write_jsonl
 
-
 DEFAULT_RESPONSES_URL = "https://api.openai.com/v1/responses"
 
 
@@ -82,7 +81,7 @@ def classify_enrichment_requests(
     if not resolved_key:
         raise ValueError("Set OPENAI_API_KEY before calling the LLM enrichment client.")
 
-    outputs = []
+    outputs: list[dict[str, Any]] = []
     for index, request_record in enumerate(iter_jsonl(input_path), start=1):
         if limit is not None and len(outputs) >= limit:
             break

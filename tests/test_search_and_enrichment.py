@@ -11,7 +11,6 @@ from trope_engine.quality import evaluate_pack
 from trope_engine.search import related_tropes, search_tropes, summarize_record, top_tropes
 from trope_engine.utils import write_jsonl
 
-
 SAMPLE_RECORDS = [
     {
         "trope_id": "t1",

@@ -13,7 +13,6 @@ from .quality import evaluate_pack
 from .search import effective_tags
 from .utils import preview
 
-
 AI_PACK_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -389,7 +388,7 @@ def _heuristic_response(
     count: int,
     candidates: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    selected = []
+    selected: list[dict[str, Any]] = []
     used_ids: set[str] = set()
     used_names: set[str] = set()
     role_counts = {role: 0 for role in ROLE_SEQUENCE}

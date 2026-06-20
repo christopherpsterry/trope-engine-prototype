@@ -49,3 +49,4 @@ python -m trope_engine serve-ui --port 8765
 - Keep API keys in the server environment; do not commit them or persist them in browser storage.
 - Keep saved UI packs under ignored local data paths unless they are intentionally promoted to small fixtures.
 - Keep committed fixtures small, deterministic, and free of raw dataset excerpts.
+- Keep committed dataset docs schema-only by default. If you generate sample rows, write them to a local scratch path.

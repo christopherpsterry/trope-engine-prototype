@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-
 DEFAULT_CURATION_PATH = Path("config") / "pack_curation.json"
 
 

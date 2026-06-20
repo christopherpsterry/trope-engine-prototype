@@ -7,7 +7,6 @@ from typing import Any
 from .search import load_trope_stats, search_tropes
 from .utils import preview, write_jsonl
 
-
 EXPECTED_LLM_TAG_SCHEMA = {
     "narrative_roles": ["character", "relationship", "plot", "worldbuilding", "theme", "scene", "reveal", "ending"],
     "genre_fit": ["fantasy", "romance", "horror", "science_fiction", "mystery", "adventure", "comedy", "general"],

@@ -10,6 +10,7 @@
 - Local browser UI via `serve-ui`.
 - UI lock/regenerate/save workflow.
 - UI saved-pack loading.
+- UI JSON pack import/export round trip.
 - UI enrichment status and batch export.
 - UI AI pack builder with local draft mode and optional structured LLM selection.
 - Deterministic pack quality checks.

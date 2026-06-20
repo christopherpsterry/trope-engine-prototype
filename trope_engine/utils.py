@@ -5,9 +5,9 @@ import hashlib
 import json
 import re
 import sys
+from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any, Iterable, Iterator
-
+from typing import Any
 
 CORE_MEDIA_FILES = {
     "literature": "lit_tropes.csv",

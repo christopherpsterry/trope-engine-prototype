@@ -16,7 +16,6 @@ from .quality import evaluate_pack
 from .search import merge_enrichment
 from .utils import iter_jsonl, preview, write_json
 
-
 MODE_LABELS = {
     "serious": "Serious Masterwork",
     "parody": "Trope Singularity Parody",
@@ -257,10 +256,13 @@ def _is_pack_candidate(trope: dict[str, Any], mode: str, curation: dict[str, Any
         return False
 
     tags = _tags(trope)
-    if mode == "serious":
-        if "comedy" in tags.get("genre_fit", []) or "comic" in tags.get("emotional_flavors", []):
-            return False
-    return True
+    return not (
+        mode == "serious"
+        and (
+            "comedy" in tags.get("genre_fit", [])
+            or "comic" in tags.get("emotional_flavors", [])
+        )
+    )
 
 
 def _mode_score(
@@ -371,15 +373,15 @@ def select_tropes(
 
     while len(selected) < count:
         role = ROLE_SEQUENCE[len(selected) % len(ROLE_SEQUENCE)]
-        trope = pick_for_role(role) or pick_for_role(None)
-        if trope is None:
+        picked_trope = pick_for_role(role) or pick_for_role(None)
+        if picked_trope is None:
             break
-        chosen = dict(trope)
+        chosen = dict(picked_trope)
         roles = _tags(chosen).get("narrative_roles", [])
         chosen["_assigned_role"] = role if role in roles else (roles[0] if roles else "plot")
         selected.append(chosen)
-        selected_ids.add(trope["trope_id"])
-        selected_keys.add(_canonical_name(trope))
+        selected_ids.add(picked_trope["trope_id"])
+        selected_keys.add(_canonical_name(picked_trope))
         for role_name in _tags(chosen).get("narrative_roles", []):
             role_counts[role_name] += 1
 

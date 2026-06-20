@@ -10,7 +10,6 @@ from typing import Any
 from .search import resolve_trope
 from .utils import iter_jsonl, preview
 
-
 EXAMPLES_INDEX_SCHEMA_VERSION = "1"
 DEFAULT_EXAMPLES_INDEX = Path("index") / "examples.sqlite3"
 

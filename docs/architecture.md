@@ -29,7 +29,7 @@ TVTropesData/TVTropesData/*.csv
 - `trope_engine.packs`: saved-pack listing and safe local pack loading helpers.
 - `trope_engine.quality`: deterministic pack quality checks.
 - `trope_engine.generate`: pack selection and JSON/Markdown author-note output.
-- `trope_engine.web`: local HTTP server and JSON API for the browser UI.
+- `trope_engine.web`: local HTTP server and JSON API for the browser UI, including pack import normalization.
 - `trope_engine.utils`: shared filesystem, CSV, JSONL, and text helpers.
 
 ## Repository Boundaries
@@ -59,6 +59,7 @@ The committed project should contain code, tests, docs, and small fixtures only.
 - The browser UI is local-only and reads from the same processed JSONL files as the CLI.
 - Optional LLM output is stored as a separate enrichment JSONL and merged at read time.
 - Edited packs are saved under ignored local output paths, not committed source paths.
+- Pack JSON is the round-trip editing format; Markdown is the compact downstream writing-tool handoff.
 - The UI can export LLM enrichment request batches, but API-key classification stays in the CLI boundary.
 - The UI AI pack builder reads `OPENAI_API_KEY` server-side and sends the model only bounded local candidate summaries, not the full corpus.
 - Heuristic tags are useful first-pass signals, not editorial truth.
