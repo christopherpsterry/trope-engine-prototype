@@ -12,9 +12,9 @@ from .ai_assistant import ai_assistant_status, build_ai_pack
 from .curation import load_curation
 from .enrichment import export_enrichment_batch
 from .examples import examples_index_metadata, find_examples
-from .generate import build_pack, build_pack_from_items, regenerate_pack, write_pack_markdown
+from .generate import MODE_LABELS, build_pack, build_pack_from_items, regenerate_pack, write_pack_markdown
 from .packs import list_saved_packs, load_saved_pack, saved_pack_id
-from .quality import evaluate_pack
+from .quality import evaluate_pack, flatten_pack_items
 from .search import (
     load_trope_stats,
     record_as_json,
@@ -92,6 +92,8 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
                 self._api_check_pack(body)
             elif parsed.path == "/api/save-pack":
                 self._api_save_pack(body)
+            elif parsed.path == "/api/import-pack":
+                self._api_import_pack(body)
             elif parsed.path == "/api/export-enrichment-batch":
                 self._api_export_enrichment_batch(body)
             elif parsed.path == "/api/ai-pack":
@@ -258,6 +260,11 @@ class TropeRequestHandler(BaseHTTPRequestHandler):
             }
         )
 
+    def _api_import_pack(self, body: dict[str, Any]) -> None:
+        source_pack = body.get("pack") if isinstance(body.get("pack"), dict) else body
+        pack = normalize_imported_pack(source_pack, curation=self.state.curation)
+        self._send_json({"pack": pack})
+
     def _api_export_enrichment_batch(self, body: dict[str, Any]) -> None:
         limit = max(1, min(1000, int(body.get("limit") or 100)))
         min_examples = max(0, int(body.get("min_examples") or 25))
@@ -378,6 +385,58 @@ def _optional(query: dict[str, list[str]], key: str) -> str | None:
 def _body_optional(body: dict[str, Any], key: str) -> str | None:
     value = str(body.get(key) or "").strip()
     return value or None
+
+
+def normalize_imported_pack(
+    source_pack: dict[str, Any],
+    *,
+    curation: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if not isinstance(source_pack, dict):
+        raise ValueError("Imported pack must be a JSON object.")
+
+    mode = str(source_pack.get("mode") or "serious").strip().lower()
+    if mode not in MODE_LABELS:
+        allowed = ", ".join(sorted(MODE_LABELS))
+        raise ValueError(f"Imported pack mode must be one of: {allowed}.")
+
+    raw_items = flatten_pack_items(source_pack)
+    if not raw_items:
+        raise ValueError("Imported pack must include edited_tropes or trope_sections.")
+
+    items = [_normalize_imported_item(item, index) for index, item in enumerate(raw_items, start=1)]
+    pack = build_pack_from_items(items, mode=mode, curation=curation)
+    pack["edited_tropes"] = items
+
+    for field in ["label", "author_note", "lore_prompt", "selection_strategy"]:
+        value = source_pack.get(field)
+        if value:
+            pack[field] = str(value)
+    if isinstance(source_pack.get("genre"), str) and source_pack["genre"].strip():
+        pack["genre"] = source_pack["genre"].strip()
+    if isinstance(source_pack.get("outline_constraints"), list):
+        pack["outline_constraints"] = [str(item) for item in source_pack["outline_constraints"] if item]
+    if isinstance(source_pack.get("ai_assistant"), dict):
+        pack["ai_assistant"] = source_pack["ai_assistant"]
+
+    pack["quality"] = evaluate_pack(pack, mode=mode)
+    return pack
+
+
+def _normalize_imported_item(item: dict[str, Any], index: int) -> dict[str, Any]:
+    if not isinstance(item, dict):
+        raise ValueError(f"Imported pack item {index} must be an object.")
+    normalized = dict(item)
+    if not normalized.get("name") and normalized.get("display_name"):
+        normalized["name"] = normalized["display_name"]
+    if not normalized.get("name"):
+        raise ValueError(f"Imported pack item {index} must include a name.")
+    normalized["name"] = str(normalized["name"])
+    if normalized.get("trope_id") is not None:
+        normalized["trope_id"] = str(normalized["trope_id"])
+    normalized["role"] = str(normalized.get("role") or normalized.get("_assigned_role") or "plot")
+    normalized["locked"] = bool(normalized.get("locked", False))
+    return normalized
 
 
 def _int(query: dict[str, list[str]], key: str, default: int) -> int:

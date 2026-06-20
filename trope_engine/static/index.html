@@ -563,9 +563,11 @@
           <div class="pack-action-controls">
             <button id="regenUnlocked" class="secondary" title="Replace only tropes that are not locked.">Regenerate Unlocked</button>
             <button id="savePack" class="secondary" title="Save the current edited pack under data/processed/packs/custom.">Save Pack</button>
+            <button id="importJson" class="secondary" title="Import an exported or generated pack JSON file into the editor.">Import JSON</button>
             <button id="exportJson" class="secondary" title="Download the current pack as JSON.">Export JSON</button>
             <button id="exportMarkdown" class="secondary" title="Download the current pack as Markdown.">Export Markdown</button>
           </div>
+          <input id="importPackFile" type="file" accept="application/json,.json" hidden>
         </div>
         <div class="pack-load-controls">
           <label class="field">
@@ -880,6 +882,19 @@
       el("packCountLabel").textContent = `saved ${state.customPackItems.length} tropes`;
     }
 
+    function loadPackIntoEditor(pack, statusText = "") {
+      state.pack = pack;
+      if (state.pack.mode && [...el("mode").options].some((option) => option.value === state.pack.mode)) {
+        el("mode").value = state.pack.mode;
+      }
+      state.customPackItems = flattenPack(state.pack).map((item) => ({ ...item, locked: Boolean(item.locked) }));
+      el("packCount").value = state.customPackItems.length || state.pack.trope_count || el("packCount").value;
+      renderPack();
+      if (statusText) {
+        el("aiCommand").textContent = statusText;
+      }
+    }
+
     async function updatePackQuality() {
       if (!state.pack) return;
       const data = await postJson("/api/check-pack", {
@@ -901,6 +916,23 @@
       link.download = `trope-pack.${kind === "json" ? "json" : "md"}`;
       link.click();
       URL.revokeObjectURL(url);
+    }
+
+    async function importPackFromFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const data = await postJson("/api/import-pack", { pack: parsed });
+        loadPackIntoEditor(
+          data.pack,
+          `Imported ${data.pack.trope_count || state.customPackItems.length} tropes from ${file.name}. Review the quality checks, then save if you want it in the saved pack list.`
+        );
+      } catch (error) {
+        el("aiCommand").textContent = `Import failed: ${error.message}`;
+      } finally {
+        event.target.value = "";
+      }
     }
 
     function packMarkdown(pack) {
@@ -932,13 +964,7 @@
       const id = el("savedPacks").value;
       if (!id) return;
       const data = await getJson("/api/saved-pack", { id });
-      state.pack = data.pack;
-      if (state.pack.mode && [...el("mode").options].some((option) => option.value === state.pack.mode)) {
-        el("mode").value = state.pack.mode;
-      }
-      state.customPackItems = flattenPack(state.pack).map((item) => ({ ...item, locked: Boolean(item.locked) }));
-      el("packCount").value = state.customPackItems.length || state.pack.trope_count || el("packCount").value;
-      renderPack();
+      loadPackIntoEditor(data.pack);
     }
 
     async function refreshEnrichmentStatus() {
@@ -1038,6 +1064,8 @@
     el("generatePack").addEventListener("click", generatePack);
     el("regenUnlocked").addEventListener("click", regenerateUnlocked);
     el("savePack").addEventListener("click", savePackToDisk);
+    el("importJson").addEventListener("click", () => el("importPackFile").click());
+    el("importPackFile").addEventListener("change", importPackFromFile);
     el("loadSavedPack").addEventListener("click", loadSavedPack);
     el("refreshSavedPacks").addEventListener("click", () => refreshSavedPacks());
     el("aiDraftPack").addEventListener("click", () => buildPackWithAi(false));

@@ -7,6 +7,7 @@ from trope_engine.examples import build_examples_index, examples_index_metadata,
 from trope_engine.packs import list_saved_packs, load_saved_pack
 from trope_engine.quality import evaluate_pack
 from trope_engine.utils import write_json, write_jsonl
+from trope_engine.web import normalize_imported_pack
 
 
 class ExampleIndexTests(TestCase):
@@ -90,6 +91,65 @@ class SavedPackTests(TestCase):
 
             with self.assertRaises(ValueError):
                 load_saved_pack(processed_dir, "../draft")
+
+    def test_import_pack_normalizes_exported_edited_tropes(self) -> None:
+        pack = normalize_imported_pack(
+            {
+                "label": "Imported Draft",
+                "mode": "serious",
+                "author_note": "Use these tropes as draft constraints.",
+                "edited_tropes": [
+                    {
+                        "trope_id": "chosen-one",
+                        "name": "Chosen One",
+                        "role": "character",
+                        "use_in_story": "A reluctant hero carries the prophecy.",
+                        "locked": True,
+                    },
+                    {
+                        "trope_id": "secret-heir",
+                        "name": "Secret Heir",
+                        "role": "reveal",
+                        "use_in_story": "Succession pressure changes the ending.",
+                    },
+                ],
+            }
+        )
+
+        self.assertEqual(pack["label"], "Imported Draft")
+        self.assertEqual(pack["trope_count"], 2)
+        self.assertEqual(pack["edited_tropes"][0]["role"], "character")
+        self.assertTrue(pack["edited_tropes"][0]["locked"])
+        self.assertEqual(pack["quality"]["summary"]["errors"], 0)
+
+    def test_import_pack_accepts_generated_trope_sections(self) -> None:
+        pack = normalize_imported_pack(
+            {
+                "mode": "parody",
+                "trope_sections": {
+                    "plot": [
+                        {
+                            "trope_id": "prophecy",
+                            "name": "Prophecy",
+                            "use_in_story": "Treat the prophecy as suspicious paperwork.",
+                        }
+                    ]
+                },
+            }
+        )
+
+        self.assertEqual(pack["mode"], "parody")
+        self.assertEqual(pack["edited_tropes"][0]["role"], "plot")
+        self.assertEqual(pack["edited_tropes"][0]["name"], "Prophecy")
+
+    def test_import_pack_rejects_invalid_modes(self) -> None:
+        with self.assertRaises(ValueError):
+            normalize_imported_pack(
+                {
+                    "mode": "unknown",
+                    "edited_tropes": [{"trope_id": "t1", "name": "Chosen One"}],
+                }
+            )
 
 
 class GoldenPackTests(TestCase):
